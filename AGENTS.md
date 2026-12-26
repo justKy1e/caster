@@ -2,7 +2,7 @@
 
 **Caster: distorted plaster heads for drawing reference.** A browser tool that distorts 3D head scans and fuses two heads into one surface, for artists to draw from.
 
-- Repo name: `caster`. The site is served at `https://<username>.github.io/caster/`, so Vite's `base` is `'/caster/'`.
+- Repo name: `caster`, hosted on GitHub. Vercel deploys the site from the repo and serves it at the root of its own domain, so Vite's `base` is `'/'`.
 - Use "Caster" as the page title and in the README heading, and use the subtitle above as the repo description and the page's meta description.
 
 ## What this is and who it is for
@@ -21,7 +21,8 @@ The owner's drawings and earlier test renders are in `/reference`. They show the
 
 ## Hard constraints
 
-- **Hosting:** a static site on GitHub Pages. No backend, accounts, external APIs or analytics, and no AI or ML models or image generation of any kind.
+- **Hosting:** a static site deployed on Vercel (Hobby plan) through Vercel's GitHub integration. Production deploys from `main`, and every pull request gets a preview URL. No serverless or edge functions, backend, accounts, external APIs or analytics, and no AI or ML models or image generation of any kind.
+- **Caching:** baked head files get content-hashed names, and a minimal `vercel.json` gives `/heads/*` a long-lived `Cache-Control` header. Add nothing else to `vercel.json` without asking.
 - **Stack:** TypeScript (strict), Vite and Three.js (WebGL2), with Vitest for unit tests, Playwright for screenshots, and ESLint plus Prettier.
 - **Dependencies:** add no other runtime dependencies without asking first. Use no UI component libraries or CSS frameworks.
 - **Offline tools:** the asset tools are Python 3.11+ in `/tools` (trimesh, numpy, and libigl or equivalent). The site never needs them to run.
@@ -211,7 +212,8 @@ All operators work in canonical space, and strength 0 is always the identity.
 
 - **M0, scaffold.**
   - Set up Vite with strict TypeScript, lint, format, unit tests and the Playwright `shots` script.
-  - Add GitHub Actions to run CI on pull requests and deploy to Pages from `main`, with the correct Vite `base` path.
+  - Add a GitHub Actions workflow that runs lint, tests and build on every pull request and every push to `main`.
+  - Don't add a deploy workflow. Vercel builds and deploys from GitHub by itself. Keep Vite's `base` as `'/'`, with output in `dist/`.
   - The deployed page shows the viewport and an empty panel shell.
 - **M1, one head (the riskiest part; do it before any UI).**
   - Build `bake_head.py`, `calibrate.html`, the volume loader, the sphere tracer, plaster lighting and the orbit camera.
