@@ -1,0 +1,234 @@
+# AGENTS.md
+
+**Caster: distorted plaster heads for drawing reference.** A browser tool that distorts 3D head scans and fuses two heads into one surface, for artists to draw from.
+
+- Repo name: `caster`. The site is served at `https://<username>.github.io/caster/`, so Vite's `base` is `'/caster/'`.
+- Use "Caster" as the page title and in the README heading, and use the subtitle above as the repo description and the page's meta description.
+
+## What this is and who it is for
+
+The owner is an artist who draws surreal, distorted portraits in marker and colored pencil. He uses this tool as drawing reference. It does not make art for him.
+
+The app loads real 3D scans of heads and busts and distorts them with a twist, ripple, drag and other warps. It fuses two heads into one continuous form and lights the result like a plaster cast in a studio. It exports reference images, including value-band studies that show the shadow shapes as flat tones, which is how the owner works in marker.
+
+Judge every decision by one question: **can an artist draw from this?**
+
+**Quality bar**
+- **Renders:** they should look like a photograph of a real plaster sculpture that was carved that way. That means one continuous surface and believable light, with no seams, holes, banding, stair-step artifacts or plastic shine.
+- **UI:** it should look like a carefully made tool with the restraint of Blender, Figma or Procreate, not a template or a demo.
+
+The owner's drawings and earlier test renders are in `/reference`. They show the target look.
+
+## Hard constraints
+
+- **Hosting:** a static site on GitHub Pages. No backend, accounts, external APIs or analytics, and no AI or ML models or image generation of any kind.
+- **Stack:** TypeScript (strict), Vite and Three.js (WebGL2), with Vitest for unit tests, Playwright for screenshots, and ESLint plus Prettier.
+- **Dependencies:** add no other runtime dependencies without asking first. Use no UI component libraries or CSS frameworks.
+- **Offline tools:** the asset tools are Python 3.11+ in `/tools` (trimesh, numpy, and libigl or equivalent). The site never needs them to run.
+- **Assets:**
+  - Never download 3D models or other assets from the internet. Use only meshes the owner put in `/assets/raw`, with source and license recorded in `public/heads/manifest.json`.
+  - If no head is present, say so and stop. Do not substitute a procedural, generated or downloaded head.
+- **No faked features:** no placeholder controls, mock data or "coming soon". If something is unfinished, say so in your summary.
+- **Quality vs speed:** don't quietly lower quality to meet a performance target. Report the tradeoff and let the owner decide.
+- **Files:**
+  - Don't use Git LFS for files the site serves.
+  - `/assets/raw` holds large scans and is gitignored. Only baked heads in `public/heads` are committed.
+
+## Core idea (read this before designing anything)
+
+Everything is a **signed distance field (SDF)** rendered by sphere tracing in a fragment shader. Scans have arbitrary topology, and SDFs let us warp space and blend two different heads into one seamless surface without any mesh correspondence.
+
+1. **Canonical frame.** Each head is baked offline into a 3D SDF volume in a shared frame:
+   - units are centimetres;
+   - the midpoint between the eye centres is at the origin;
+   - +Y is up and +Z points out of the face;
+   - the eyes are level, and interpupillary distance is normalized to 6.4 cm.
+
+   All heads therefore line up and can be fused.
+2. **Distortions are domain warps.** To render a warped head, evaluate its SDF at an inverse-warped point: `d(p) = sdf(W⁻¹(p))`. Each operator is defined by its inverse map. That map must be continuous (C¹ where possible) and must be exactly the identity at strength 0.
+3. **Fusion.** Fusion evaluates two heads, each with its own pose and warp stack, and combines them with a spatial mask `m(p) ∈ [0,1]`. There are three modes:
+   - **Pose blend (domain):** use one head, interpolate its pose from transform A to transform B by `m(p)`, then sample. For example, the top of the head faces left, the bottom faces right, and a smooth twist joins them.
+   - **Morph blend (field):** `d = mix(dA, dB, m(p))`, so two different heads melt into each other across the mask.
+   - **Merge:** use a smooth union, `smin(dA, dB, k)`, so both heads are fully present and grown together where they meet.
+4. **Safe stepping.** Warps break the SDF's 1-Lipschitz property. Compute a conservative step scale from the active operators' maximum stretch, or use relaxed sphere tracing with overshoot correction. Distorted heads must never show holes, even at the most extreme settings.
+
+## Asset pipeline (`/tools`)
+
+**`tools/bake_head.py <mesh> <landmarks.json> --res 256 --out public/heads/<id>/`**
+- Load OBJ, STL, PLY or GLB, and decimate to at most 400k triangles before computing distances.
+- Fit a similarity transform from 5 landmarks (left eye centre, right eye centre, nose tip, mouth centre, chin) into the canonical frame.
+- Use one fixed canonical box for every head, so heads can be fused at the same scale. Start with x −11…+11, y −24…+15, z −20…+8 cm, and tune it with the owner after M1. `--res` is the voxel count along the longest axis, and voxels are cubic.
+- Compute signed distance with a method that is robust to holes in scans, such as libigl's signed distance with a fast-winding-number sign. Check the current API; don't guess it.
+- Cut the bust with a configurable plane below the neck, using SDF intersection.
+- Store distance truncated to a band (default ±1.5 cm) and quantized to uint8, or uint16 if banding is visible, then gzip it.
+- Write `meta.json` with dimensions, bounds, voxel size, encoding, band, landmarks, source, credit and license.
+- Also bake a 128-resolution preview for fast first paint.
+
+**`/calibrate.html`** is a dev page. It loads a raw mesh with Three.js, lets the owner click the 5 landmarks in order with clear labels, and downloads `landmarks.json`.
+
+**`public/heads/manifest.json`** lists the heads the app offers, with name, credit and license. The app's About panel shows these credits.
+
+## Renderer
+
+**Sampling**
+- Use a full-screen sphere tracer in GLSL ES 3.0. Intersect the ray with the volume bounds, expanded by the maximum warp displacement, before marching.
+- Load volumes as WebGL2 3D textures (R8 or R16F) with hardware trilinear filtering, and decompress the gzip with `DecompressionStream`.
+- A clamped value outside the stored band means "at least the band width away", so step by the band.
+- Compute normals with tetrahedral central differences. If close-ups show grid patterns in the shading, use tricubic B-spline sampling (8 trilinear taps) for normals only.
+
+**Lighting**
+- The lighting is for reference, not drama. Work in linear color with a matte plaster BRDF (Lambert or Oren–Nayar with adjustable roughness, and a broad faint specular that is off by default).
+- Add SDF soft shadows whose penumbra comes from light size, plus 5-tap SDF ambient occlusion and an optional bounce fill. Finish with an exposure control, a gentle filmic curve and sRGB output.
+- The light rig has key, fill and rim lights, each with azimuth, elevation, intensity and size.
+- Presets: Rembrandt, Split, Top, Under, and **Two worlds**, where rig A lights mask side 0 and rig B lights side 1, blended by the fusion mask.
+
+**Camera**
+- Use perspective with focal length in mm, defaulting to 85 mm full-frame equivalent, and orbit, pan and dolly controls.
+- Presets: Front, 3/4 left, 3/4 right, Profile left, Profile right, From below and From above. Each preset reframes the head.
+
+**Progressive quality:** render at reduced scale while the user is interacting, and at full resolution with soft shadows once input has been idle for 150 ms.
+
+## Looks (what the artist draws from)
+
+- **Plaster:** the lit render.
+- **Value bands:**
+  - Posterize lit luminance into 2–6 bands, with draggable thresholds and edge softness.
+  - Map the bands to a palette. Presets are listed from light to dark:
+    - Greys
+    - Cold: `#46B8D8 #129A86 #12477A #101820`
+    - Warm: `#FAAC30 #DE4C24 #7A162A #1B1315`
+    - Yellow-green: `#FADA3E #80B63A #0E5C3E #121B17`
+    - Custom
+  - Option: render the lightest band as paper white, so only the shadow shapes are colored.
+- **Lines:** silhouette and crease lines from depth and normal discontinuities, with adjustable weight. They can overlay any look.
+- **Mask overlay:** shows the fusion mask as a thin contour in the viewport. It never appears in exports unless the user asks.
+
+## Distortion operators
+
+All operators work in canonical space, and strength 0 is always the identity.
+
+| Operator | What it does | Main parameters |
+|---|---|---|
+| Twist band | Rotates about an axis by `θ·(2·smoothstep(y0,y1,y)−1)` | angle, band top, band bottom, axis, pivot |
+| Ripple | Shifts sideways by `A·e(y)·sin(2π(y−y0)/λ)`, where the envelope `e` grows across a band | amplitude, wavelength, phase, envelope band |
+| Drag | Displaces a soft region along a direction. Falloff depends only on coordinates perpendicular to the drag, so the inverse is exact. Example: the nose pulled across the cheek. | direction, distance, region |
+| Bend | Bends the head around an axis with a radius | angle, radius, axis |
+| Bulge / pinch | Radial scale around a point with smooth falloff | amount, centre, radius |
+| Slice offset | Shifts a soft slab sideways and stays continuous because the slab edges are smooth | offset, slab position, thickness, softness |
+
+**Regions and stacks**
+- Each operator has a region: whole head, height band, sphere or half-space. The region has a softness in cm and optional low-frequency seeded noise on its edge, so boundaries don't look ruled.
+- There is one operator stack per head and one global stack. Stacks can be reordered.
+
+**Tests**
+- Every inverse map has a TypeScript reference implementation, with unit tests for identity at strength 0, continuity (finite-difference checks over a grid) and the Jacobian bound used for the step scale.
+- A GPU parity test renders probe points to a float target and compares them with the CPU reference.
+
+## Fusion
+
+**Slots:** Head A and Head B. B can be "same as A". Each slot has a pose (yaw, pitch, roll and offset), a scale and its own warp stack.
+
+**Masks**
+- Mask types: height band, tilted plane or sphere, with softness in cm and edge noise.
+- A fusion must show **no visible seam**: normals must stay continuous across the mask. Check this with a close-up screenshot across every mask boundary.
+
+**Built-in presets**
+- **Turning both ways:** A = B in Pose blend mode. Yaw is +30° above the brow and −30° below the mouth, the band runs from the brow to the upper lip, and the lighting is Two worlds.
+- **Ripple:** a single head in front view, rippling below the eyes.
+- **Two sitters:** two different heads in Morph blend mode along a diagonal plane through the nose.
+- **Grown together:** Merge mode, with two heads offset sideways sharing one neck.
+
+## UI
+
+**Layout:** the viewport fills the window, with one collapsible right panel 320 px wide. Its sections are Heads, Fuse, Distort, Light, Look, Camera and Export. The app opens straight into the tool with a preset loaded: no landing page, splash screen or onboarding modal.
+
+**Visual rules**
+- Use one typeface: the system UI stack or one deliberate choice. Sizes are 12, 13 and 15 px, with tabular numerals for values.
+- Use calm neutral greys, with one accent color reserved for focus and selection.
+- Don't use gradients, glows, glassmorphism, emoji, illustrations, floating cards, heavy rounding or marketing copy.
+- Write labels in plain artist language ("Twist", "Band top", "Edge softness"), not shader terms.
+
+**Controls**
+- Every slider shows its value with units (°, cm, %, mm) and accepts typed input. Double-click resets it to the default, and Shift-drag gives fine control.
+- Keyboard: `1`–`7` camera presets, `F` frame, `Z` / `Shift+Z` undo and redo, `E` export, `L` cycle looks, `M` toggle mask, `H` hide panel.
+
+**State**
+- Every change can be undone and redone.
+- State is one serializable object kept in the URL hash, so a view can be shared by link. A "Copy link" button copies it.
+
+**Other**
+- Show real download progress, and do the first paint from the 128 preview.
+- If WebGL2 or 3D textures are unavailable, show one clear message.
+- The app must be usable on an iPad in landscape. Phones can be view-only.
+
+## Export
+
+- **PNG** at 1×, 2× or 4× the viewport size. Render offscreen, in tiles if needed, always at full quality, with an optional transparent background. The filename includes the preset name and date.
+- **Reference sheet:** one PNG showing the same view as Plaster, Value bands and Lines side by side.
+- **State:** save and load as JSON.
+- **Later (M6):** export the fused, distorted surface as GLB or OBJ using marching cubes in a Web Worker.
+
+## Performance budget
+
+- Interaction stays at 30 fps or more at reduced scale on an integrated GPU (Apple M1 or Intel Iris Xe class).
+- An idle full-resolution frame at 1920×1080 takes under 0.5 s.
+- Each head downloads at 8 MB or less compressed, and first paint happens in under 3 s on a fast connection.
+- Report measured numbers in every milestone summary.
+
+## Repo layout
+
+| Path | Contents |
+|---|---|
+| `src/render` | Sphere tracer, lighting and camera |
+| `src/sdf` | Volume loading and sampling |
+| `src/warp` | Distortion operators |
+| `src/fuse` | Fusion modes and masks |
+| `src/looks` | Plaster, value bands and lines |
+| `src/ui` | Panel and controls |
+| `src/state` | State object, undo and URL |
+| `src/export` | PNG, reference sheet and JSON |
+| `shaders/` | GLSL, with every formula written out in a comment next to its code |
+| `tools/` | Offline Python asset tools |
+| `public/heads/` | Baked, served head volumes and the manifest |
+| `assets/raw/` | Owner's raw scans (gitignored) |
+| `reference/` | Target look |
+| `shots/` | Generated screenshots |
+| `tests/` | Unit and screenshot tests |
+
+## Working agreements
+
+- Do one milestone per task, and don't start the next one unprompted.
+- Before coding, write a short plan covering approach, files and risks. If something in this spec looks wrong, say so before building it.
+- **Definition of done:**
+  - `npm run lint`, `npm test` and `npm run build` pass.
+  - `npm run shots` regenerates a screenshot of every preset and test view into `/shots`.
+  - The summary says what was done, what was not, measured performance and size, and any known artifacts, with screenshot paths.
+- Compare `/shots` against `/reference` and describe the differences honestly.
+- Keep functions small and name things for what they mean to the artist or in the math.
+- Ask before adding a dependency, changing the canonical frame or changing a file format.
+
+## Milestones
+
+- **M0, scaffold.**
+  - Set up Vite with strict TypeScript, lint, format, unit tests and the Playwright `shots` script.
+  - Add GitHub Actions to run CI on pull requests and deploy to Pages from `main`, with the correct Vite `base` path.
+  - The deployed page shows the viewport and an empty panel shell.
+- **M1, one head (the riskiest part; do it before any UI).**
+  - Build `bake_head.py`, `calibrate.html`, the volume loader, the sphere tracer, plaster lighting and the orbit camera.
+  - Deliver screenshots of one head at resolutions 128, 192 and 256, each with a front view and close-ups of the eyes and lips.
+  - Include a table of file size, GPU memory and fps for each resolution, and a recommendation.
+- **M2, distortion.**
+  - Build every operator, regions, per-head stacks, the CPU reference, tests and safe stepping.
+  - Deliver screenshots of each operator at default and maximum strength.
+- **M3, fusion.**
+  - Build the second head, the three fusion modes, masks and presets.
+  - Deliver seam close-ups.
+- **M4, light and looks.**
+  - Build the light rig including Two worlds, value bands, palettes, lines and the mask overlay.
+- **M5, UI.**
+  - Complete every panel section, undo and redo, URL state, keyboard shortcuts and export (PNG sizes, reference sheet and JSON).
+- **M6, polish and publish.**
+  - Do a performance pass.
+  - Write a README with real screenshots and a short GIF captured from the app.
+  - Add a credits and licenses page and do an accessibility pass.
+  - Optional: mesh export.
