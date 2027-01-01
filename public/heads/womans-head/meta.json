@@ -1,0 +1,159 @@
+{
+  "id": "womans-head",
+  "name": "Woman's Head",
+  "credit": {
+    "artist": "Artur Loewental (1879-1964)",
+    "date": "late 19th / early 20th century",
+    "medium": "plaster",
+    "collection": "The Collection, Lincoln",
+    "scan": "Three D Scans (project by Oliver Laric), 2013"
+  },
+  "source": "https://threedscans.com/lincoln/womans-head/",
+  "license": "Offered by Three D Scans as free to download without copyright restrictions. No formal license text. Rights in the original sculpture unconfirmed.",
+  "triangleCount": 346994,
+  "meshToCanonical": [
+    [
+      11.13443799800767,
+      -0.14702727801715584,
+      0.6857188883077895,
+      -11.014959859017335
+    ],
+    [
+      -0.24617798327992357,
+      -11.033811186394216,
+      1.631546520725149,
+      11.548764308467106
+    ],
+    [
+      0.6566763394636923,
+      -1.643450829279956,
+      -11.015234110207002,
+      4.665408503557092
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "landmarks": {
+    "leftEye": [
+      3.2,
+      1.2735738165011942e-15,
+      -1.1174378917847732e-16
+    ],
+    "rightEye": [
+      -3.2,
+      1.270044481362649e-15,
+      -1.5136251053806418e-16
+    ],
+    "noseTip": [
+      -0.13123343147471017,
+      -4.323943389355511,
+      2.9895383104668385
+    ],
+    "mouthCenter": [
+      0.10509586099324424,
+      -7.706006911461008,
+      0.2837683698833784
+    ],
+    "chin": [
+      -0.17420752918786853,
+      -11.140932351473337,
+      -0.28376836988337883
+    ]
+  },
+  "bounds": [
+    [
+      -12.0,
+      -18.0,
+      -23.0
+    ],
+    [
+      12.0,
+      15.0,
+      6.0
+    ]
+  ],
+  "units": "cm",
+  "band": 1.5,
+  "encoding": "R16F",
+  "byteOrder": "little-endian",
+  "order": "x-fastest, then y, then z",
+  "compression": "gzip",
+  "levels": [
+    {
+      "resolution": 128,
+      "dimensions": [
+        94,
+        128,
+        113
+      ],
+      "voxelSize": 0.2578125,
+      "gridBounds": [
+        [
+          -12.1171875,
+          -18.0,
+          -23.06640625
+        ],
+        [
+          12.1171875,
+          15.0,
+          6.06640625
+        ]
+      ],
+      "file": "128-da0ce2a12f98.sdf",
+      "bytes": 627026,
+      "sha256": "da0ce2a12f980995bba168f4128dec55773db1fbbec69a8a005580299ff3dcd8"
+    },
+    {
+      "resolution": 256,
+      "dimensions": [
+        187,
+        256,
+        225
+      ],
+      "voxelSize": 0.12890625,
+      "gridBounds": [
+        [
+          -12.052734375,
+          -18.0,
+          -23.001953125
+        ],
+        [
+          12.052734375,
+          15.0,
+          6.001953125
+        ]
+      ],
+      "file": "256-68a213090349.sdf",
+      "bytes": 4863471,
+      "sha256": "68a2130903492970ed48fe6f857bc4d48c897ebc5b92621468176ca1e8ff337d"
+    },
+    {
+      "resolution": 320,
+      "dimensions": [
+        233,
+        320,
+        282
+      ],
+      "voxelSize": 0.103125,
+      "gridBounds": [
+        [
+          -12.0140625,
+          -18.0,
+          -23.040625
+        ],
+        [
+          12.0140625,
+          15.0,
+          6.040624999999999
+        ]
+      ],
+      "file": "320-54225a17325b.sdf",
+      "bytes": 9390332,
+      "sha256": "54225a17325b01613a3ce384e11cffa010b3cd20c2fbae0b164527ca93ea394d"
+    }
+  ]
+}

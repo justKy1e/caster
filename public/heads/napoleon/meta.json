@@ -1,0 +1,159 @@
+{
+  "id": "napoleon",
+  "name": "Napoléon Ier",
+  "credit": {
+    "artist": "François Joseph Bosio",
+    "date": "before 1807",
+    "medium": "marble",
+    "collection": "Nouveau Musée National de Monaco",
+    "scan": "Three D Scans (project by Oliver Laric), 2018"
+  },
+  "source": "https://threedscans.com/nouveau-musee-national-de-monaco/napoleon-ler/",
+  "license": "Offered by Three D Scans as free to download without copyright restrictions. No formal license text.",
+  "triangleCount": 989996,
+  "meshToCanonical": [
+    [
+      0.00022756454144122527,
+      0.08039401948737716,
+      -0.0012980511849714556,
+      15.270834347093034
+    ],
+    [
+      0.005908306072440611,
+      -0.0013112669005769376,
+      -0.08017672723618693,
+      15.298103487507735
+    ],
+    [
+      -0.080187126308217,
+      0.00013153560270324824,
+      -0.005911223617101745,
+      -16.33450253596962
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "landmarks": {
+    "leftEye": [
+      3.1999999999999997,
+      -6.997228299969072e-17,
+      1.136056061712687e-15
+    ],
+    "rightEye": [
+      -3.200000000000002,
+      -6.392864081309439e-17,
+      1.1385858815570002e-15
+    ],
+    "noseTip": [
+      -0.10718993371343098,
+      -3.7440822970076777,
+      2.823044475816617
+    ],
+    "mouthCenter": [
+      -0.07031858745812433,
+      -6.324427914312837,
+      0.34770559692729536
+    ],
+    "chin": [
+      0.062458770434288935,
+      -9.234852197850655,
+      -0.34770559692729514
+    ]
+  },
+  "bounds": [
+    [
+      -12.0,
+      -18.0,
+      -23.0
+    ],
+    [
+      12.0,
+      15.0,
+      6.0
+    ]
+  ],
+  "units": "cm",
+  "band": 1.5,
+  "encoding": "R16F",
+  "byteOrder": "little-endian",
+  "order": "x-fastest, then y, then z",
+  "compression": "gzip",
+  "levels": [
+    {
+      "resolution": 128,
+      "dimensions": [
+        94,
+        128,
+        113
+      ],
+      "voxelSize": 0.2578125,
+      "gridBounds": [
+        [
+          -12.1171875,
+          -18.0,
+          -23.06640625
+        ],
+        [
+          12.1171875,
+          15.0,
+          6.06640625
+        ]
+      ],
+      "file": "128-6a003e60d838.sdf",
+      "bytes": 559048,
+      "sha256": "6a003e60d83847ef13f4b2c5da1801abd6d2786df7ac6e6efb18690e27627569"
+    },
+    {
+      "resolution": 256,
+      "dimensions": [
+        187,
+        256,
+        225
+      ],
+      "voxelSize": 0.12890625,
+      "gridBounds": [
+        [
+          -12.052734375,
+          -18.0,
+          -23.001953125
+        ],
+        [
+          12.052734375,
+          15.0,
+          6.001953125
+        ]
+      ],
+      "file": "256-3503f928eeb3.sdf",
+      "bytes": 4326456,
+      "sha256": "3503f928eeb3b50233a75c134272b8a944a4325d92ebf3326f9ec0fba180f719"
+    },
+    {
+      "resolution": 320,
+      "dimensions": [
+        233,
+        320,
+        282
+      ],
+      "voxelSize": 0.103125,
+      "gridBounds": [
+        [
+          -12.0140625,
+          -18.0,
+          -23.040625
+        ],
+        [
+          12.0140625,
+          15.0,
+          6.040624999999999
+        ]
+      ],
+      "file": "320-3b335796b53c.sdf",
+      "bytes": 8346863,
+      "sha256": "3b335796b53cf0ccb5f5d35d4916750b4c43524ccc92318987b8b86b8ffbe535"
+    }
+  ]
+}

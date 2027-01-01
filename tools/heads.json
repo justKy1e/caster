@@ -1,0 +1,58 @@
+[
+  {
+    "id": "napoleon",
+    "mesh": "NAPOLEON_fix.OBJ",
+    "name": "Napoléon Ier",
+    "credit": {
+      "artist": "François Joseph Bosio",
+      "date": "before 1807",
+      "medium": "marble",
+      "collection": "Nouveau Musée National de Monaco",
+      "scan": "Three D Scans (project by Oliver Laric), 2018"
+    },
+    "source": "https://threedscans.com/nouveau-musee-national-de-monaco/napoleon-ler/",
+    "license": "Offered by Three D Scans as free to download without copyright restrictions. No formal license text.",
+    "neck": {
+      "centerAtYMinus12": [-0.18, -10.82],
+      "radii": [5.32, 5.73],
+      "lean": 0.16,
+      "waist": -10.45,
+      "flare": 0.033,
+      "nape": -7.4,
+      "napeFlare": 0.07,
+      "jaw": -13.8,
+      "jawFlare": 0.42,
+      "bottom": -15.9,
+      "rounding": 1.6,
+      "blend": 1.15
+    }
+  },
+  {
+    "id": "womans-head",
+    "mesh": "Womans_Head.stl",
+    "name": "Woman's Head",
+    "credit": {
+      "artist": "Artur Loewental (1879-1964)",
+      "date": "late 19th / early 20th century",
+      "medium": "plaster",
+      "collection": "The Collection, Lincoln",
+      "scan": "Three D Scans (project by Oliver Laric), 2013"
+    },
+    "source": "https://threedscans.com/lincoln/womans-head/",
+    "license": "Offered by Three D Scans as free to download without copyright restrictions. No formal license text. Rights in the original sculpture unconfirmed.",
+    "neck": {
+      "centerAtYMinus12": [0.87, -14.3],
+      "radii": [5.38, 6.1],
+      "lean": 0.14,
+      "waist": -12.5,
+      "flare": 0.036,
+      "nape": -10.5,
+      "napeFlare": 0.15,
+      "jaw": -15.5,
+      "jawFlare": 0.97,
+      "bottom": -16.35,
+      "rounding": 1.6,
+      "blend": 1.15
+    }
+  }
+]
