@@ -4,3 +4,5 @@ scans/*
 !scans/*.[zZ][iI][pP]
 !scans/*.json
 !scans/README.md
+
+__pycache__/

@@ -55,16 +55,15 @@ Everything is a **signed distance field (SDF)** rendered by sphere tracing in a 
 
 ## Asset pipeline (`/tools`)
 
-**`tools/bake_head.py <mesh> <landmarks.json> --res 256 --out public/heads/<id>/`**
-- Load OBJ, STL, PLY or GLB, and decimate to at most 400k triangles before computing distances.
-- Fit a similarity transform from 5 landmarks (left eye centre, right eye centre, nose tip, mouth centre, chin) into the canonical frame.
-- Use one fixed canonical box for every head, so heads can be fused at the same scale. Start with x −11…+11, y −24…+15, z −20…+8 cm, and tune it with the owner after M1. `--res` is the voxel count along the longest axis, and voxels are cubic.
-- Compute signed distance with a method that is robust to holes in scans, such as libigl's signed distance with a fast-winding-number sign. Check the current API; don't guess it.
-- Cut the bust with a configurable plane below the neck, using SDF intersection.
-- Store distance truncated to a band (default ±1.5 cm) and quantized to uint8, or uint16 if banding is visible, then gzip it.
+**`python tools/bake_head.py`** bakes the catalog in `tools/heads.json`. For one head use `python tools/bake_head.py <mesh-or-zip> <landmarks.json> --res 256 --out <directory>`.
+- Load the full OBJ, STL, PLY or GLB. Never decimate. Use libigl 2.6.3 `signed_distance` with `SIGNED_DISTANCE_TYPE_FAST_WINDING_NUMBER` on the original triangles, including all 989,996 for Napoléon Ier. Inside is negative.
+- Fit a proper rotation and one uniform scale from the landmarks alone. The eyes set the midpoint, 6.4 cm separation and level. The subject’s left eye is at +3.2 cm on X. Use the mouth and chin for upright pitch and the nose to check +Z. Fail if the nose is behind the eyes and ask for the eye labels to be checked. Never mirror, stretch or silently swap the head.
+- Use the same canonical box in centimetres for every head. X runs from −12 to +12, Y from −18 to +15 and Z from −23 to +6. Use cubic, cell-centred voxels. `--res` counts samples along the 33 cm Y axis. Round up the two shorter dimensions and record their symmetric sub-voxel padding in `gridBounds`.
+- Bake 128 for the preview, 256 and 320. The scans hold about 0.1 cm of detail. Check compressed sizes against 8 MB per head without silently lowering quality.
+- Trim the bust with per-head, softly blended neck settings. Keep the jaw and remove the robe before it reaches the box. Recompute distances around the cut.
+- Store signed distances in cm, truncated at ±1.5 cm, as little-endian half floats for R16F. Eight-bit quantization makes the skin visibly bumpy. Pack X fastest, then Y, then Z.
 - Give gzip-compressed baked volumes the `.sdf` extension. Vite's dev server serves `.gz` files with `Content-Encoding: gzip`, so the browser decompresses them before `DecompressionStream` can read the compressed bytes.
-- Write `meta.json` with dimensions, bounds, voxel size, encoding, band, landmarks, source, credit and license.
-- Also bake a 128-resolution preview for fast first paint.
+- Write `meta.json` with dimensions, bounds, voxel size, encoding, band, landmarks, source, credit and license. Run `python tools/verify_bakes.py` to check the saved files and regenerate gridded front, side and back views and eye and nose slices.
 
 **[Calibration](https://justky1e.github.io/caster/calibrate.html)** ships in the production build. The owner selects an extracted STL, OBJ, PLY or GLB on their device. Three.js loads it locally. The owner can orbit, click the five labelled landmarks in order, undo and download `<head name>.json` for upload to `scans/` through GitHub. Use the head's own left and right. Save `leftEye`, `rightEye`, `noseTip`, `mouthCenter` and `chin` as [x, y, z] arrays in the original scan coordinates, including scene transforms for GLB.
 
@@ -74,7 +73,7 @@ Everything is a **signed distance field (SDF)** rendered by sphere tracing in a 
 
 **Sampling**
 - Use a full-screen sphere tracer in GLSL ES 3.0. Intersect the ray with the volume bounds, expanded by the maximum warp displacement, before marching.
-- Load volumes as WebGL2 3D textures (R8 or R16F) with hardware trilinear filtering, and decompress the gzip with `DecompressionStream`.
+- Load volumes as WebGL2 3D textures (R16F) with hardware trilinear filtering, and decompress the gzip with `DecompressionStream`.
 - A clamped value outside the stored band means "at least the band width away", so step by the band.
 - Compute normals with tetrahedral central differences. If close-ups show grid patterns in the shading, use tricubic B-spline sampling (8 trilinear taps) for normals only.
 
@@ -220,7 +219,7 @@ All operators work in canonical space, and strength 0 is always the identity.
   - The deployed page shows the viewport and an empty panel shell.
 - **M1, one head (the riskiest part; do it before any UI).**
   - Build `bake_head.py`, `calibrate.html`, the volume loader, the sphere tracer, plaster lighting and the orbit camera.
-  - Deliver screenshots of one head at resolutions 128, 192 and 256, each with a front view and close-ups of the eyes and lips.
+  - Deliver screenshots of one head at resolutions 128, 256 and 320, each with a front view and close-ups of the eyes and lips.
   - Include a table of file size, GPU memory and fps for each resolution, and a recommendation.
 - **M2, distortion.**
   - Build every operator, regions, per-head stacks, the CPU reference, tests and safe stepping.

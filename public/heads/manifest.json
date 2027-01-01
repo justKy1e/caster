@@ -1,0 +1,32 @@
+{
+  "heads": [
+    {
+      "id": "napoleon",
+      "name": "Napoléon Ier",
+      "credit": {
+        "artist": "François Joseph Bosio",
+        "date": "before 1807",
+        "medium": "marble",
+        "collection": "Nouveau Musée National de Monaco",
+        "scan": "Three D Scans (project by Oliver Laric), 2018"
+      },
+      "source": "https://threedscans.com/nouveau-musee-national-de-monaco/napoleon-ler/",
+      "license": "Offered by Three D Scans as free to download without copyright restrictions. No formal license text.",
+      "meta": "napoleon/meta.json"
+    },
+    {
+      "id": "womans-head",
+      "name": "Woman's Head",
+      "credit": {
+        "artist": "Artur Loewental (1879-1964)",
+        "date": "late 19th / early 20th century",
+        "medium": "plaster",
+        "collection": "The Collection, Lincoln",
+        "scan": "Three D Scans (project by Oliver Laric), 2013"
+      },
+      "source": "https://threedscans.com/lincoln/womans-head/",
+      "license": "Offered by Three D Scans as free to download without copyright restrictions. No formal license text. Rights in the original sculpture unconfirmed.",
+      "meta": "womans-head/meta.json"
+    }
+  ]
+}
