@@ -13,4 +13,4 @@ Use Node.js 24 and run `npm ci` followed by `npm run dev`.
 - `npm run build` checks strict TypeScript and builds the static site into `dist/`.
 - Run `npx playwright install chromium` once, then `npm run shots` to check the shell and regenerate the views in `shots/`. To use installed Chromium, set `CHROMIUM_PATH` to its executable instead.
 
-GitHub Actions checks pull requests and pushes to main. Vercel's Git integration handles previews and production from main at the domain root. Only files such as `/heads/<id>/volume.<hex-hash>.gz` with at least eight lowercase hex digits receive immutable caching. Keep raw scans in the ignored `assets/raw/` directory.
+GitHub Actions checks pull requests and pushes to main. On pushes to `main`, the Pages workflow builds with `BASE_PATH=/caster/` and publishes `dist/` to https://justky1e.github.io/caster/. Select GitHub Actions as the deployment source in Settings → Pages. Local builds default to `/`. Keep raw scans in the ignored `assets/raw/` directory.
