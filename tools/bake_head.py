@@ -158,6 +158,15 @@ def redistance_cut(field, changed, axes):
     field[indices] = np.copysign(np.sqrt(d2), field[indices])
 
 
+def remove_isolated_samples(field):
+    """Drop single-voxel specks left by sampling thin edges such as nostrils."""
+    neighbours = ndimage.generate_binary_structure(3, 1)
+    neighbours[1, 1, 1] = False
+    # Only change the sign where all six face neighbours are outside.
+    isolated = (field < 0) & ndimage.binary_erosion(field > 0, structure=neighbours)
+    field[isolated] *= -1
+
+
 def write_json(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2) + "\n",
                     encoding="utf-8")
@@ -167,6 +176,7 @@ def bake_level(vertices, faces, cut, res, out):
     step, edges, axes = grid(res)
     raw = scan_distance(vertices, faces, axes, BAND + cut["blend"])
     field = trim_neck(raw, axes, cut)
+    remove_isolated_samples(field)
     if not np.isfinite(field).all() or field.min() >= 0:
         raise ValueError("Invalid field or no interior. Check the mesh and landmark units.")
     for axis in range(3):

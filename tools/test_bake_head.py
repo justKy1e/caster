@@ -55,6 +55,15 @@ class AlignmentTests(unittest.TestCase):
 
 
 class VolumeTests(unittest.TestCase):
+    def test_only_isolated_interior_samples_change_sign(self):
+        field = np.full((5, 5, 5), 0.1, dtype="<f2")
+        field[1, 1, 1:3] = -0.04
+        field[2, 2, 2] = -0.0036  # Only a diagonal connection to the pair.
+        expected = field.copy()
+        expected[2, 2, 2] = 0.0036
+        bake.remove_isolated_samples(field)
+        np.testing.assert_array_equal(field, expected)
+
     def test_grid_covers_shared_box_symmetrically(self):
         for res in bake.LEVELS:
             step, edges, axes = bake.grid(res)

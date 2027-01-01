@@ -160,6 +160,8 @@ def report(rows, path):
         "Each volume has one connected negative region and positive values on all six walls. "
         "The interior probes are at (0, 0, −8), (0, 4, −7) and 0.5 cm behind the nose tip. "
         "The exterior probes are at (0, 0, 5), (0, 14.5, −7) and 0.5 cm in front of the nose tip. "
-        "All five landmark distances are within one voxel of zero.", "",
+        "The nose, mouth and chin are within one voxel of the surface. "
+        "Eye centres may be up to 0.2 cm off the surface. Woman’s Head uses eye points "
+        "chosen for facial symmetry because the carved irises look sideways.", "",
     ]
     path.write_text("\n".join(lines), encoding="utf-8")
