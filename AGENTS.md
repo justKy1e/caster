@@ -27,13 +27,13 @@ The owner's drawings and earlier test renders are in `/reference`. They show the
 - **Dependencies:** add no other runtime dependencies without asking first. Use no UI component libraries or CSS frameworks.
 - **Offline tools:** the asset tools are Python 3.11+ in `/tools` (trimesh, numpy, and libigl or equivalent). The site never needs them to run.
 - **Assets:**
-  - Never download 3D models or other assets from the internet. Use only meshes the owner put in `/assets/raw`, with source and license recorded in `public/heads/manifest.json`.
+  - Never download 3D models or other assets from the internet. Use only the owner's scans. For baking, record source and license in `public/heads/manifest.json`.
   - If no head is present, say so and stop. Do not substitute a procedural, generated or downloaded head.
 - **No faked features:** no placeholder controls, mock data or "coming soon". If something is unfinished, say so in your summary.
 - **Quality vs speed:** don't quietly lower quality to meet a performance target. Report the tradeoff and let the owner decide.
 - **Files:**
   - Don't use Git LFS for files the site serves.
-  - `/assets/raw` holds large scans and is gitignored. Only baked heads in `public/heads` are committed.
+  - Commit raw scans as ZIP archives in `scans/` alongside the corresponding `<head name>.json` landmark files. Extract meshes to a temporary directory. Keep the archives, raw meshes and landmark files out of the Pages build. Commit baked heads in `public/heads/`.
 
 ## Core idea (read this before designing anything)
 
@@ -66,7 +66,7 @@ Everything is a **signed distance field (SDF)** rendered by sphere tracing in a 
 - Write `meta.json` with dimensions, bounds, voxel size, encoding, band, landmarks, source, credit and license.
 - Also bake a 128-resolution preview for fast first paint.
 
-**`/calibrate.html`** is a dev page. It loads a raw mesh with Three.js, lets the owner click the 5 landmarks in order with clear labels, and downloads `landmarks.json`.
+**[Calibration](https://justky1e.github.io/caster/calibrate.html)** ships in the production build. The owner selects an extracted STL, OBJ, PLY or GLB on their device. Three.js loads it locally. The owner can orbit, click the five labelled landmarks in order, undo and download `<head name>.json` for upload to `scans/` through GitHub. Use the head's own left and right. Save `leftEye`, `rightEye`, `noseTip`, `mouthCenter` and `chin` as [x, y, z] arrays in the original scan coordinates, including scene transforms for GLB.
 
 **`public/heads/manifest.json`** lists the heads the app offers, with name, credit and license. The app's About panel shows these credits.
 
@@ -175,7 +175,7 @@ All operators work in canonical space, and strength 0 is always the identity.
 - Interaction stays at 30 fps or more at reduced scale on an integrated GPU (Apple M1 or Intel Iris Xe class).
 - An idle full-resolution frame at 1920×1080 takes under 0.5 s.
 - Each head downloads at 8 MB or less compressed, and first paint happens in under 3 s on a fast connection.
-- Report measured numbers in every milestone summary.
+- Report measured sizes in every milestone summary. Cloud rendering is software-based. Never report cloud fps as real performance. Reserve performance claims for measurements on the target hardware and identify any untested target.
 
 ## Repo layout
 
@@ -192,13 +192,14 @@ All operators work in canonical space, and strength 0 is always the identity.
 | `shaders/` | GLSL, with every formula written out in a comment next to its code |
 | `tools/` | Offline Python asset tools |
 | `public/heads/` | Baked, served head volumes and the manifest |
-| `assets/raw/` | Owner's raw scans (gitignored) |
+| `scans/` | Committed raw scan ZIPs and landmark JSON files |
 | `reference/` | Target look |
 | `shots/` | Generated screenshots |
 | `tests/` | Unit and screenshot tests |
 
 ## Working agreements
 
+- The owner works entirely in the cloud and tests on the live GitHub Pages site. Include user-facing pages in the production build and verify them under `/caster/`. Do not assume a local checkout.
 - End every task by opening exactly one pull request, then stop.
 - Do one milestone per task, and don't start the next one unprompted.
 - Before coding, write a short plan covering approach, files and risks. If something in this spec looks wrong, say so before building it.

@@ -1,3 +1,4 @@
+import { checkCalibration } from "./calibration.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -50,6 +51,7 @@ try {
   await alert.waitFor();
   await page.screenshot({ path: "shots/unsupported.png" });
   assert.deepEqual(errors, []);
+  await checkCalibration(browser, url);
 } finally {
   await browser?.close();
   await server.close();

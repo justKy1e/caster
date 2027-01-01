@@ -1,4 +1,4 @@
 AGENTS.md
 package-lock.json
 dist/
-assets/raw/
+scans/*.json
