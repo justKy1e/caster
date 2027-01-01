@@ -1,0 +1,74 @@
+body {
+  margin: 0;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 44px minmax(0, 1fr);
+  background: #252628;
+  color: #ededee;
+  font:
+    13px system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+header {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 0 16px;
+  border-bottom: 1px solid #18191a;
+}
+h1 {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+button:hover {
+  background: #393a3c;
+}
+button:focus-visible {
+  outline: 2px solid #8fcaff;
+  outline-offset: -4px;
+}
+button[aria-expanded="true"] path {
+  stroke-width: 4;
+  transform: translateX(2px);
+}
+main {
+  background: #424345;
+  position: relative;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+p {
+  position: absolute;
+  inset: 40% 10% auto;
+  text-align: center;
+}
+aside {
+  width: min(320px, 45vw);
+  border-left: 1px solid #191a1b;
+  box-sizing: border-box;
+  background: #2d2e30;
+}
+@media (max-width: 600px) {
+  aside {
+    position: fixed;
+    inset: 44px 0 0 auto;
+    width: min(320px, 100vw);
+  }
+}

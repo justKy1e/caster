@@ -2,7 +2,7 @@
 
 **Caster: distorted plaster heads for drawing reference.** A browser tool that distorts 3D head scans and fuses two heads into one surface, for artists to draw from.
 
-- Repo name: `caster`, hosted on GitHub. Vercel deploys the site from the repo and serves it at the root of its own domain, so Vite's `base` is `'/'`.
+- GitHub Pages serves `caster` at https://justky1e.github.io/caster/. Vite reads its base from `BASE_PATH`, defaulting to `/`.
 - Use "Caster" as the page title and in the README heading, and use the subtitle above as the repo description and the page's meta description.
 
 ## What this is and who it is for
@@ -21,8 +21,8 @@ The owner's drawings and earlier test renders are in `/reference`. They show the
 
 ## Hard constraints
 
-- **Hosting:** a static site deployed on Vercel (Hobby plan) through Vercel's GitHub integration. Production deploys from `main`, and every pull request gets a preview URL. No serverless or edge functions, backend, accounts, external APIs or analytics, and no AI or ML models or image generation of any kind.
-- **Caching:** baked head files get content-hashed names, and a minimal `vercel.json` gives `/heads/*` a long-lived `Cache-Control` header. Add nothing else to `vercel.json` without asking.
+- **Hosting:** GitHub Actions deploys the static site to GitHub Pages on every push to `main`. No serverless or edge functions, backend, accounts, external APIs or analytics, and no AI or ML models or image generation of any kind.
+- **Assets:** use content-hashed names for baked heads. Resolve every runtime asset relative to `import.meta.env.BASE_URL`, including `heads/manifest.json`. Never hardcode a root-relative head URL.
 - **Stack:** TypeScript (strict), Vite and Three.js (WebGL2), with Vitest for unit tests, Playwright for screenshots, and ESLint plus Prettier.
 - **Dependencies:** add no other runtime dependencies without asking first. Use no UI component libraries or CSS frameworks.
 - **Offline tools:** the asset tools are Python 3.11+ in `/tools` (trimesh, numpy, and libigl or equivalent). The site never needs them to run.
@@ -62,6 +62,7 @@ Everything is a **signed distance field (SDF)** rendered by sphere tracing in a 
 - Compute signed distance with a method that is robust to holes in scans, such as libigl's signed distance with a fast-winding-number sign. Check the current API; don't guess it.
 - Cut the bust with a configurable plane below the neck, using SDF intersection.
 - Store distance truncated to a band (default ±1.5 cm) and quantized to uint8, or uint16 if banding is visible, then gzip it.
+- Give gzip-compressed baked volumes the `.sdf` extension. Vite's dev server serves `.gz` files with `Content-Encoding: gzip`, so the browser decompresses them before `DecompressionStream` can read the compressed bytes.
 - Write `meta.json` with dimensions, bounds, voxel size, encoding, band, landmarks, source, credit and license.
 - Also bake a 128-resolution preview for fast first paint.
 
@@ -198,6 +199,7 @@ All operators work in canonical space, and strength 0 is always the identity.
 
 ## Working agreements
 
+- End every task by opening exactly one pull request, then stop.
 - Do one milestone per task, and don't start the next one unprompted.
 - Before coding, write a short plan covering approach, files and risks. If something in this spec looks wrong, say so before building it.
 - **Definition of done:**
@@ -213,7 +215,7 @@ All operators work in canonical space, and strength 0 is always the identity.
 - **M0, scaffold.**
   - Set up Vite with strict TypeScript, lint, format, unit tests and the Playwright `shots` script.
   - Add a GitHub Actions workflow that runs lint, tests and build on every pull request and every push to `main`.
-  - Don't add a deploy workflow. Vercel builds and deploys from GitHub by itself. Keep Vite's `base` as `'/'`, with output in `dist/`.
+  - Build with `BASE_PATH=/caster/` and deploy `dist/` to GitHub Pages on every push to `main`.
   - The deployed page shows the viewport and an empty panel shell.
 - **M1, one head (the riskiest part; do it before any UI).**
   - Build `bake_head.py`, `calibrate.html`, the volume loader, the sphere tracer, plaster lighting and the orbit camera.
