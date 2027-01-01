@@ -1,3 +1,6 @@
 node_modules/
 dist/
-assets/raw/
+scans/*
+!scans/*.[zZ][iI][pP]
+!scans/*.json
+!scans/README.md

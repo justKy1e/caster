@@ -1,7 +1,7 @@
 import js from "@eslint/js";
 import ts from "typescript-eslint";
 export default [
-  { ignores: ["dist/**", "assets/raw/**"] },
+  { ignores: ["dist/**"] },
   js.configs.recommended,
   ...ts.configs.recommended,
   {
@@ -10,6 +10,7 @@ export default [
       globals: {
         console: "readonly",
         HTMLCanvasElement: "readonly",
+        URL: "readonly",
         process: "readonly",
         document: "readonly",
         performance: "readonly",

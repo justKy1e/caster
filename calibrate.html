@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Caster · Calibration</title>
+    <meta
+      name="description"
+      content="Mark five landmarks on a head scan for Caster."
+    />
+  </head>
+  <body>
+    <header>
+      <h1>Caster <span>Calibration</span></h1>
+      <span id="filename"></span>
+      <button id="change" hidden>Change scan</button>
+    </header>
+    <main>
+      <canvas
+        aria-label="Head scan. Drag to orbit, click to mark a point."
+      ></canvas>
+      <input id="file" type="file" accept=".stl,.obj,.ply,.glb" hidden />
+      <div id="empty">
+        <button id="open">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M2 16V4q0-1 1-1h5l2 2h6q1 0 1 1v2M2 16l2-8h14.5l-2 8Z" />
+          </svg>
+          Choose scan
+        </button>
+        <p>STL, OBJ, PLY or GLB</p>
+        <p>Your file stays on this device.</p>
+      </div>
+      <div id="controls" hidden>
+        <span>Drag to orbit · Scroll or pinch to zoom · Right-drag to pan</span>
+        <button id="frame" aria-keyshortcuts="F" title="Frame scan (F)">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5" />
+          </svg>
+          Frame scan
+        </button>
+      </div>
+    </main>
+    <aside aria-label="Mark landmarks">
+      <div class="heading">
+        <h2>Landmarks</h2>
+        <output id="count">0 / 5</output>
+      </div>
+      <p>Click each point in order. Use the head’s own left and right.</p>
+      <ol></ol>
+      <button
+        id="undo"
+        disabled
+        aria-keyshortcuts="Z"
+        title="Undo last point (Z)"
+      >
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M7 3 2.5 7.5 7 12M3 7.5h10a4.5 4.5 0 1 1 0 9H9" />
+        </svg>
+        Undo last point
+      </button>
+      <p id="status" role="status"></p>
+      <footer>
+        <button id="download" disabled>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4" />
+          </svg>
+          Download JSON
+        </button>
+      </footer>
+    </aside>
+    <script type="module" src="/src/calibrate/main.ts"></script>
+  </body>
+</html>
