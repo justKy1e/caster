@@ -1,10 +1,16 @@
 import { existsSync } from "node:fs";
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, test, expect } from "vitest";
-import { activeWarps, readScene, warp, type Point } from "../src/state/scene";
+import {
+  makePull,
+  activeWarps,
+  readScene,
+  warp,
+  type Point,
+} from "../src/state/scene";
 import { inverseStack } from "../src/warp/maps";
 import visibility from "../shaders/visibility.glsl?raw";
-import { warpShader } from "../src/warp/shader";
+import { warpShader, warpData } from "../src/warp/shader";
 
 import { renderProbes } from "./probes";
 import chord from "../shaders/chord.glsl?raw";
@@ -61,9 +67,24 @@ test("production GLSL inverse maps agree with TypeScript on an RGBA32F target", 
     ])
       stacks.push([warp({ type, strength: 1, region })]);
   stacks.push(activeWarps(readScene("#band-twist", "womans-head")));
+  const strokes = Array.from({ length: 48 }, (_, i) =>
+    makePull(
+      [(i % 4) - 2, (i % 8) - 4, 2],
+      [0.06, ((i % 3) - 1) * 0.08, 0.01],
+      4,
+    ),
+  );
+  stacks.push(strokes, [
+    ...strokes.slice(0, 3),
+    warp({ type: "twist" }),
+    ...strokes.slice(4, 7),
+    warp({ type: "bend" }),
+    ...strokes.slice(8, 10),
+  ]);
   const page = await browser.newPage();
   const results = await page.evaluate(renderProbes, {
     points,
+    blocks: stacks.map((s) => Array.from(warpData(s))),
     shaders: stacks.map(
       (stack) =>
         warpShader(stack) +
@@ -98,7 +119,7 @@ test("chord steps match first-hit depths from the conservative marcher", async (
 // bound. The second ray meets a real blocker, the third stretches 4x.
 test("saturated shadows advance locally without darkening", async () => {
   const shader = `
-    #define DISTORTED
+    const bool warped = true;
     const float voxel=0.125, band=1.5, stretch=512.0;
     float probes=0.0;
     vec2 intersectBox(vec3 p,vec3 light){ return vec2(0.0,15.0); }

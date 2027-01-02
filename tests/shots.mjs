@@ -1,3 +1,4 @@
+import { checkPull, checkPanels, checkTablet } from "./interface.mjs";
 import { captureStacks } from "./stacks.mjs";
 import { captureDistortions } from "./distortion.mjs";
 import { checkCalibration } from "./calibration.mjs";
@@ -56,6 +57,9 @@ try {
   assert.deepEqual(errors, []);
   await page.close();
   await checkCalibration(browser, url);
+  await checkPull(browser, url);
+  await checkPanels(browser, url);
+  await checkTablet(browser, url);
 } finally {
   await browser?.close();
   await server.close();

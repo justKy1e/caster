@@ -10,6 +10,7 @@ uniform sampler3D volume;
 uniform vec3 boxMin, boxMax, gridMin, inverseExtent;
 uniform float voxel, band, pixelAngle;
 uniform bool moving;
+uniform vec4 guide; // Plane normal and offset in cm, zero normal hides the guide.
 uniform vec3 sourceMin, sourceMax;
 uniform float stretch;
 
@@ -48,10 +49,8 @@ vec3 normalAt(vec3 p, out float slope) {
   // to 4I, so the weighted sum gives 4h times the gradient to first order.
   vec3 gradient = vec3(0.0);
   float h = voxel * (moving ? 0.65 : 0.24);
-#ifdef DISTORTED
   // Narrow the stencil over compressed features, keeping room for float error.
   h /= min(4.0,sqrt(stretch));
-#endif
   const vec3 offsets[4] = vec3[4](vec3(1,1,1),vec3(1,-1,-1),vec3(-1,1,-1),vec3(-1,-1,1));
   for (int i = 0; i < 4; ++i) {
     vec3 q = p + offsets[i] * h;
@@ -59,9 +58,7 @@ vec3 normalAt(vec3 p, out float slope) {
   }
   // Only shading needs the local conversion from source cm to world cm.
   slope = 1.0;
-#ifdef DISTORTED
-  slope = max(length(gradient)/(4.0*h),0.1);
-#endif
+  if (warped) slope = max(length(gradient)/(4.0*h),0.1);
   return normalize(gradient);
 }
 
@@ -121,4 +118,7 @@ void main() {
   float slope;
   vec3 n = normalAt(p, slope);
   color = vec4(displayColor(plaster(p,n,pixelAngle*t,slope)),1.0);
+  // Mark one pixel on either side of the active plane at this depth.
+  if (dot(guide.xyz,guide.xyz)>0.0 && abs(dot(guide.xyz,p)-guide.w)<pixelAngle*t)
+    color.rgb = vec3(0.27,0.64,1.0);
 }

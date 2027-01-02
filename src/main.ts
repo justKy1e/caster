@@ -1,13 +1,26 @@
 import "./ui/shell.css";
+import "./ui/distort.css";
 import {
   readScene,
   sceneHash,
   activeWarps,
+  orderedWarps,
+  type Point,
   type SceneState,
 } from "./state/scene";
 import { planWarps } from "./warp/maps";
-import { cameraButtons, setupPanel, showHeads } from "./ui/inspection";
-import { showStacks } from "./ui/stacks";
+import {
+  cameraButtons,
+  setupPanel,
+  showHeads,
+  updateHead,
+} from "./ui/inspection";
+import { distortionPanel } from "./ui/stacks";
+import { toolbar } from "./ui/toolbar";
+import { pullTool } from "./ui/pull";
+import { createEditor } from "./state/editor";
+import { pick, sampler } from "./sdf/pick";
+import { savePng } from "./export/png";
 import { createCamera } from "./render/camera";
 import { createFrames } from "./render/frames";
 import { createPlaster } from "./render/plaster";
@@ -47,82 +60,157 @@ async function start() {
     alert.hidden = false;
   });
   progress.value = "Loading heads…";
+  const maxSize = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE);
   const heads = await catalog();
   let scene: SceneState;
   try {
     scene = readScene(location.hash, options.head);
   } catch (error) {
-    // A bad initial fragment should be recoverable by editing the URL again.
-    window.addEventListener("hashchange", () => location.reload(), {
-      once: true,
-    });
-    throw error;
+    scene = readScene("", options.head);
+    message((error as Error).message);
   }
-  const head = heads.find((h) => h.id === scene.head);
-  if (!head) throw new Error("No head scans are available.");
-  showHeads(heads, head, (id) => {
-    const url = new URL(location.href);
-    url.searchParams.set("head", id);
-    if (url.hash) url.hash = sceneHash({ ...scene, head: id });
-    location.assign(url);
-  });
-  const meta = await metadata(head);
-  const orbit = createCamera(canvas, meta);
-  const plaster = createPlaster(canvas, gl, meta, orbit.camera);
-  let resolution = 0;
+  const scans = await Promise.all(
+    heads.map(async (head) => ({ head, meta: await metadata(head) })),
+  );
+  function scan() {
+    const current = scans.find((s) => s.head.id === scene.head);
+    if (!current) throw new Error("No head scans are available.");
+    return current;
+  }
+  const orbit = createCamera(canvas, scan().meta);
+  const plaster = createPlaster(canvas, gl, scan().meta, orbit.camera);
+  let sample: ReturnType<typeof sampler> | undefined;
+  let resolution = 0,
+    generation = 0;
+  let loadedHead = "";
+  let plan = planWarps(scan().meta.bounds, []);
   const frames = createFrames(
     (moving) => {
+      if (plaster.compiling || !resolution) return false;
       plaster.draw(moving);
       canvas.dataset.quality = moving ? "moving" : "full";
       canvas.dataset.resolution = String(resolution);
     },
     options.stats ? reportStats : undefined,
   );
-  let saveTimer = 0;
-  function saveView() {
-    history.replaceState(null, "", sceneHash(scene));
-  }
-  const mark = cameraButtons((view) => {
-    clearTimeout(saveTimer);
-    orbit.select(view);
-    scene.camera = typeof view === "number" ? view + 1 : (view ?? orbit.pose());
-    saveView();
-    if (resolution) frames.refresh();
+
+  let fromHash = false;
+  const editor = createEditor(scene, () => refresh(!fromHash));
+  const panel = distortionPanel(editor, live, message);
+  const pull = pullTool(canvas, orbit.camera, editor, {
+    pick: (ray) =>
+      sample && !plaster.compiling
+        ? pick(ray, plan, sample, scan().meta.band)
+        : null,
+    radius: (): number => tools.size(),
+    input: live,
+    select: (id, index) => {
+      panel.select(id, index);
+      requestAnimationFrame(panel.reveal);
+    },
+    message,
   });
+  const tools = toolbar(editor, {
+    tool(on) {
+      orbit.setPull(on);
+      pull.set(on);
+    },
+    resize: pull.resize,
+    cancel: pull.cancel,
+    save: (name) => savePng(canvas, plaster, name),
+    message,
+  });
+  showHeads(heads, scan().head, (id) =>
+    editor.change(() => {
+      scene.head = id;
+    }),
+  );
+  const mark = cameraButtons((view) =>
+    editor.change(() => {
+      orbit.select(view);
+      scene.camera =
+        typeof view === "number" ? view + 1 : (view ?? orbit.pose());
+    }),
+  );
+  let orbiting = false;
   orbit.onMove(() => {
+    editor.begin();
+    orbiting = true;
     mark(null);
     scene.camera = orbit.pose();
-    clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(saveView, 180);
     frames.interact();
   });
-  function applyScene(next: SceneState) {
-    const plan = planWarps(meta.bounds, activeWarps(next));
-    plaster.setWarps(plan);
-    scene = next;
-    showStacks(scene, (reordered) => {
-      clearTimeout(saveTimer);
-      applyScene(reordered);
-      history.pushState(null, "", sceneHash(reordered));
-    });
-    mark(orbit.restore(scene.camera, plan));
+  orbit.onEnd(() => {
+    if (!orbiting) return;
+    orbiting = false;
+    editor.commit();
+  });
+
+  function layout() {
+    const { meta } = scan();
+    plan = planWarps(meta.bounds, activeWarps(scene));
+    orbit.setPlan(plan);
+    // Disabled and zero-strength slots remain in the GPU layout.
+    plaster.setWarps({ ...plan, stack: orderedWarps(scene) });
+  }
+  function live(guide?: Point, offset = 0) {
+    scene.camera = orbit.pose();
+    layout();
+    mark(null);
+    plaster.guide.set(...(guide ?? ([0, 0, 0] as Point)), offset);
+    frames.interact();
+  }
+  function ready() {
+    tools.update(!plaster.compiling && resolution === options.levels.at(-1));
     if (resolution) frames.refresh();
   }
+  function refresh(write: boolean) {
+    if (write) {
+      const url = new URL(location.href);
+      if (url.searchParams.has("head"))
+        url.searchParams.set("head", scene.head);
+      url.hash = sceneHash(scene);
+      history.replaceState(null, "", url);
+    }
+    const { head, meta } = scan();
+    const switching = loadedHead !== head.id;
+    if (switching) {
+      resolution = 0;
+      sample = undefined;
+      loadedHead = head.id;
+      orbit.setHead(meta);
+      updateHead(head);
+      levelLabel.value = "";
+      delete canvas.dataset.resolution;
+    }
+    if (canvas.dataset.quality !== "moving") canvas.dataset.quality = "pending";
+    plaster.guide.set(0, 0, 0, 0);
+    layout();
+    mark(orbit.restore(scene.camera));
+    panel.render();
+    ready();
+    if (plaster.compiling) plaster.ready.then(ready).catch(fail);
+    if (switching) {
+      const token = ++generation;
+      loadHead(token).catch((error) => {
+        if (token === generation) fail(error);
+      });
+    }
+  }
   window.addEventListener("hashchange", () => {
-    clearTimeout(saveTimer);
     try {
       const next = readScene(location.hash, options.head);
-      if (!alert.hidden || next.head !== scene.head) {
-        location.reload();
-        return;
+      fromHash = true;
+      try {
+        editor.change(() => Object.assign(scene, next));
+      } finally {
+        fromHash = false;
       }
-      applyScene(next);
-      progress.value = "";
     } catch (error) {
-      progress.value = (error as Error).message;
+      message((error as Error).message);
     }
   });
-  applyScene(scene);
+  refresh(false);
   function resize() {
     if (!canvas.clientWidth || !canvas.clientHeight) return;
     orbit.resize();
@@ -131,39 +219,56 @@ async function start() {
   new ResizeObserver(resize).observe(canvas);
   window.addEventListener("resize", resize);
 
-  for (const size of options.levels) {
-    const level = meta.levels.find((l) => l.resolution === size);
-    if (
-      !level ||
-      Math.max(...level.dimensions) > gl.getParameter(gl.MAX_3D_TEXTURE_SIZE)
-    ) {
-      throw new Error(`The ${size} volume is unavailable on this device.`);
+  async function loadHead(token: number) {
+    const { head, meta } = scan();
+    for (const size of options.levels) {
+      const level = meta.levels.find((l) => l.resolution === size);
+      if (!level || Math.max(...level.dimensions) > maxSize)
+        throw new Error(`The ${size} volume is unavailable on this device.`);
+      const label = size === 128 ? "Preview" : "Loading " + size;
+      progress.value = label + "…";
+      const texture = await loadVolume(head, level, (fraction) => {
+        if (token !== generation) return;
+        progress.value =
+          fraction === 1
+            ? "Preparing " + size + "…"
+            : `${label} · ${Math.floor(100 * fraction)}%`;
+      });
+      // A quick switch or undo can outlive an earlier download.
+      while (token === generation && plaster.compiling) await plaster.ready;
+      if (token !== generation) {
+        texture.dispose();
+        return;
+      }
+      plaster.setVolume(texture, level);
+      sample = sampler(texture, level, meta);
+      resolution = size;
+      ready();
+      await nextFrame();
+      if (token !== generation) return;
+      levelLabel.value = size === 128 ? "Preview · 128" : "Volume " + size;
+      progress.value = "";
+      if (size === 128) await nextFrame();
+      if (token !== generation) return;
     }
-    const label = size === 128 ? "Preview" : "Loading " + size;
-    progress.value = label + "…";
-    const texture = await loadVolume(head, level, (fraction) => {
-      progress.value =
-        fraction === 1
-          ? "Preparing " + size + "…"
-          : `${label} · ${Math.floor(100 * fraction)}%`;
-    });
-    plaster.setVolume(texture, level);
-    resolution = size;
-    frames.refresh();
-    await nextFrame();
-    levelLabel.value = size === 128 ? "Preview · 128" : "Volume " + size;
-    progress.value = "";
-    // Let the preview reach the compositor before requesting the larger file.
-    if (size === 128) await nextFrame();
   }
 }
-start().catch((error: Error) => {
+let noticeTimer = 0;
+function message(text: string) {
+  const notice = document.querySelector<HTMLOutputElement>("#notice")!;
+  notice.value = text;
+  notice.hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = window.setTimeout(() => (notice.hidden = true), 3200);
+}
+function fail(error: Error) {
   console.error(error);
-  const message = error.message || "Could not load the head.";
-  if (canvas.dataset.resolution) progress.value = message;
+  const text = error.message || "Could not load the head.";
+  if (canvas.dataset.resolution) progress.value = text;
   else {
     progress.value = "";
-    alert.textContent = message;
+    alert.textContent = text;
     alert.hidden = false;
   }
-});
+}
+start().catch(fail);

@@ -10,7 +10,7 @@ export function unit(v: Point) {
   return v.map((x) => x / length) as Point;
 }
 
-// Only the phase offsets depend on the seed. Emit the same constants in GLSL
+// Only the phase offsets depend on the seed. Pass the same phases as uniforms
 // to avoid different CPU and GPU random sequences.
 export function phases(seed: number): Point {
   const next = () => {

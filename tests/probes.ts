@@ -5,10 +5,12 @@ export async function renderProbes({
   volume,
   points,
   shaders,
+  blocks,
 }: {
   volume?: { data: string; dimensions: Point };
   points: Point[];
   shaders: string[];
+  blocks?: number[][];
 }) {
   const gl = document.createElement("canvas").getContext("webgl2")!;
   if (!gl?.getExtension("EXT_color_buffer_float"))
@@ -84,7 +86,7 @@ export async function renderProbes({
       gl_PointSize=1.0;
     }`,
   );
-  return shaders.map((source) => {
+  return shaders.map((source, index) => {
     const program = gl.createProgram()!;
     gl.attachShader(program, vertex);
     gl.attachShader(
@@ -102,6 +104,21 @@ export async function renderProbes({
     if (!gl.getProgramParameter(program, gl.LINK_STATUS))
       throw new Error(gl.getProgramInfoLog(program)!);
     gl.useProgram(program);
+    if (blocks) {
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.UNIFORM_BUFFER, buffer);
+      gl.bufferData(
+        gl.UNIFORM_BUFFER,
+        new Float32Array(blocks[index]),
+        gl.STATIC_DRAW,
+      );
+      gl.uniformBlockBinding(
+        program,
+        gl.getUniformBlockIndex(program, "Distortions"),
+        0,
+      );
+      gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, buffer);
+    }
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.POINTS, 0, n);
     const data = new Float32Array(n * 4);

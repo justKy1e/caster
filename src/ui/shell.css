@@ -52,12 +52,6 @@ h2 {
 h1 {
   letter-spacing: 0.02em;
 }
-.material {
-  margin-left: 8px;
-  padding-left: 16px;
-  border-left: 1px solid #55585f;
-  color: #c9cbd1;
-}
 #progress {
   margin-left: auto;
   color: var(--muted);
@@ -176,12 +170,12 @@ aside {
   background: #2b2d30;
 }
 section {
-  padding: 20px;
+  padding: 16px 18px;
   border-bottom: 1px solid var(--line);
 }
 h2 {
   justify-content: space-between;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 h2 span,
 h2 output {
@@ -194,7 +188,7 @@ select,
   background: #36393d;
   border: 1px solid #505358;
   border-radius: 4px;
-  min-height: 38px;
+  min-height: 34px;
   font-weight: 500;
 }
 select {
@@ -213,39 +207,6 @@ aside p {
 #artist {
   margin-top: 10px;
 }
-#stacks h2 {
-  margin-bottom: 6px;
-}
-#stacks ol {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-#stacks ol + h2 {
-  margin-top: 14px;
-}
-#stacks li {
-  display: flex;
-  align-items: center;
-  min-height: 46px;
-}
-#stacks li + li {
-  border-top: 1px solid var(--line);
-}
-#stacks li div {
-  flex: 1;
-}
-#stacks li span {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-}
-#stacks button {
-  width: 40px;
-  height: 40px;
-  justify-content: center;
-  border-radius: 4px;
-}
 #views {
   display: grid;
   margin: 0 -7px;
@@ -254,7 +215,7 @@ aside p {
 #views button {
   border-radius: 4px;
   padding: 0 10px;
-  min-height: 38px;
+  min-height: 34px;
   text-align: left;
   gap: 12px;
   color: #dedfe3;
@@ -338,14 +299,11 @@ kbd {
     inset: 48px 0 0 auto;
     width: min(320px, 100vw);
   }
-  .material {
-    display: none;
-  }
 }
 
 /* Keep the unsupported-device state to a single, readable message. */
 body:has([role="alert"]:not([hidden]))
-  :is(#toggle, #stats, canvas, footer, aside) {
+  :is(header > :not(h1), #stats, canvas, footer, aside) {
   display: none;
 }
 .touch {

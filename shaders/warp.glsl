@@ -64,12 +64,12 @@ vec3 drag(vec3 p, vec3 center, vec3 direction, float distanceCm, float radius) {
   return p-direction*distanceCm*falloff(perpendicular,radius);
 }
 
-vec3 bend(vec3 p, int i, int j, float pivot, float radius, float angle, float strength) {
+vec3 bend(vec3 p, int i, int j, float pivot, float radius, float edge, float tangent, float strength) {
   // Arc sagitta R - sqrt(R²-s²) with a tangent tail of slope tan(angle).
   float t = abs(p[j]-pivot);
-  float s = min(t,radius*sin(angle));
+  float s = min(t,edge);
   float rise = s*s/(radius+sqrt(radius*radius-s*s));
-  p[i] -= strength*(rise+(t-s)*tan(angle));
+  p[i] -= strength*(rise+(t-s)*tangent);
   return p;
 }
 
@@ -83,5 +83,32 @@ vec3 sliceOffset(vec3 p, float offset, float height, float halfWidth, float soft
   // x' = x - offset (1 - h((|y - height| - halfWidth) / softness)).
   float edge = abs(p.y-height)-halfWidth;
   p.x -= offset*(1.0-ramp(0.0,softness,edge));
+  return p;
+}
+
+// Perturb signed clearance before evaluating a mask. The mask multiplies
+// the motion parameter, so a masked rotation still preserves radii.
+float wobble(vec3 p, Op op) {
+  if (op.edge.y == 0.0) return 0.0;
+  return edgeNoise(p,op.wave.xyz,op.wave.w,op.edge.y);
+}
+float bandWeight(vec3 p, Op op) {
+  return heightMask(p.y+wobble(p,op),op.shape.x,op.shape.y,op.edge.x);
+}
+float sphereWeight(vec3 p, Op op) {
+  float clearance = op.shape.w-length(p-op.shape.xyz);
+  return ramp(0.0,op.edge.x,clearance+wobble(p,op));
+}
+float sideWeight(vec3 p, Op op) {
+  float clearance = dot(p,op.shape.xyz)-op.shape.w;
+  return ramp(0.0,op.edge.x,clearance+wobble(p,op));
+}
+
+// All consecutive sphere drags share one loop, newest first.
+vec3 pulls(vec3 p, vec2 span) {
+  for (int i = int(span.x); i < int(span.y); ++i) {
+    Op op = ops[i];
+    p = drag(p,op.a.xyz,op.b.xyz,op.a.w*sphereWeight(p,op),op.b.w);
+  }
   return p;
 }
