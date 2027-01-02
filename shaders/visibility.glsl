@@ -16,12 +16,19 @@ float shadow(vec3 p, vec3 light, float radius, float slope) {
   float visibility = 1.0;
   float end = intersectBox(p, light).y;
   float t = voxel * 0.75 / slope;
-  int budget = 48;
 #ifdef DISTORTED
-  budget = int(ceil(64.0 * stretch));
+  const int budget = 512;
+  vec3 q = inverseWarp(p + light*t);
+  float rate = 1.0;
+#else
+  const int budget = 48;
 #endif
   for (int i = 0; i < budget && t < end; ++i) {
+#ifdef DISTORTED
+    float d = sourceDistance(q);
+#else
     float d = distanceAt(p + light*t);
+#endif
     if (d <= 0.0) return 0.0;
     if (d < band) {
       float clear = clamp(d / (radius*t), 0.0, 1.0);
@@ -31,10 +38,9 @@ float shadow(vec3 p, vec3 light, float radius, float slope) {
       visibility = min(visibility, mix(clear, 1.0, smoothstep(band-fade,band,d)));
     }
 #ifdef DISTORTED
-    // Test the raw distance above. A clamped sample advances by band/L
-    // and contributes no darkness. Stop inside a subpixel penumbra.
+    // Use raw clearance for the penumbra and the chord test for travel.
     if (visibility < 0.001) return 0.0;
-    t += min(d,band) / stretch;
+    t += advance(p,light,t,d,q,rate);
 #else
     t += max(d, voxel * 0.28);
 #endif

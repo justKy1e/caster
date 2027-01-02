@@ -1,5 +1,11 @@
 import { test, expect } from "vitest";
-import { activeWarps, readScene, sceneHash, warp } from "../src/state/scene";
+import {
+  activeWarps,
+  moveWarp,
+  readScene,
+  sceneHash,
+  warp,
+} from "../src/state/scene";
 
 test("a short hand-edited hash and a complete shared scene both round trip", () => {
   const scene = readScene(
@@ -60,4 +66,59 @@ test("bad URL input is rejected before shader generation", () => {
     { type: "bend", pivot: [0, 0, NaN] },
   ])
     expect(() => warp(params)).toThrow();
+});
+
+test("reordering either stack survives sharing and leaves the other head alone", () => {
+  const original = readScene(
+    JSON.stringify({
+      headWarps: {
+        napoleon: [{ type: "twist" }, { type: "ripple" }],
+        "womans-head": [{ type: "slice" }],
+      },
+      warps: [{ type: "bend" }, { type: "drag" }],
+    }),
+  );
+  const changed = moveWarp(
+    moveWarp(original, "napoleon", 1, 0),
+    "global",
+    0,
+    1,
+  );
+  expect(changed.headWarps["womans-head"]).toEqual(
+    original.headWarps["womans-head"],
+  );
+  expect(activeWarps(original).map((w) => w.type)).toEqual([
+    "twist",
+    "ripple",
+    "bend",
+    "drag",
+  ]);
+  expect(activeWarps(readScene(sceneHash(changed))).map((w) => w.type)).toEqual(
+    ["ripple", "twist", "drag", "bend"],
+  );
+  expect(() => moveWarp(original, "global", 2, 0)).toThrow();
+});
+
+test("preset fragments expand to editable versioned JSON", () => {
+  const scene = readScene("#band-twist", "womans-head");
+  expect(activeWarps(scene).map((w) => w.type)).toEqual([
+    "bulge",
+    "twist",
+    "ripple",
+    "bend",
+  ]);
+  expect(readScene(sceneHash(scene))).toEqual(scene);
+});
+
+test("malformed regions cannot reach a shader", () => {
+  for (const region of [
+    { type: "sky" },
+    { type: "band", bottom: 5, top: 1 },
+    { type: "sphere", softness: 0 },
+    { type: "half-space", normal: [0, 0, 0] },
+    { type: "sphere", noise: { seed: 1.5 } },
+    { type: "band", noise: { wavelength: 0 } },
+  ]) {
+    expect(() => warp({ type: "drag", region })).toThrow();
+  }
 });

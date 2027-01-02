@@ -1,18 +1,13 @@
+import { mask, maskSlope, smooth, unit } from "./regions";
 import type { Axis, Point, Warp } from "../state/scene";
 
 export type Bounds = [Point, Point];
 export const radians = (degrees: number) => (degrees * Math.PI) / 180;
 export const axes = { x: 0, y: 1, z: 2 } as const;
-export const unit = (v: Point) => v.map((x) => x / Math.hypot(...v)) as Point;
 
 // First coordinate moves, second runs along the spine of the bend.
 export function bendPlane(axis: Axis) {
   return axis === "x" ? [2, 1] : axis === "y" ? [0, 2] : [0, 1];
-}
-
-function smooth(a: number, b: number, x: number) {
-  const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return u * u * (3 - 2 * u);
 }
 
 // Sagitta of a circular arc, continued by its tangent beyond the end angle.
@@ -27,7 +22,7 @@ function arc(t: number, radius: number, angle: number) {
 }
 
 export function inverseMap(p: Point, w: Warp): Point {
-  const s = w.strength;
+  const s = w.strength * mask(p, w.region);
   if (s === 0) return p;
   const q: Point = [...p];
   switch (w.type) {
@@ -101,7 +96,7 @@ function shear(m: number) {
   return (Math.hypot(2, m) + m) / 2;
 }
 
-export function maxStretch(w: Warp, box: Bounds): number {
+function baseStretch(w: Warp, box: Bounds): number {
   const s = Math.abs(w.strength);
   // max |smoothstep'| = 3/2. For the compact quartic falloff the maximum
   // occurs at r/R = 1/sqrt(3), with slope 8/(3 sqrt(3) R).
@@ -130,6 +125,34 @@ export function maxStretch(w: Warp, box: Bounds): number {
     case "slice":
       return shear((1.5 * s * w.offset) / w.softness);
   }
+}
+
+// The product rule adds |dF/dmask| times the maximum mask slope.
+// For twist this is arc length at the outer radius, not the shorter chord.
+function maskMotion(w: Warp, box: Bounds) {
+  switch (w.type) {
+    case "twist":
+      return radians(w.angle) * twistRadius(box, w);
+    case "ripple":
+      return w.amplitude;
+    case "drag":
+      return w.distance;
+    case "bend": {
+      const [, j] = bendPlane(w.axis);
+      return arc(extent(box, j, w.pivot), w.radius, radians(w.angle));
+    }
+    case "bulge":
+      return (w.amount * w.radius * 16) / (25 * Math.sqrt(5));
+    case "slice":
+      return w.offset;
+  }
+}
+
+export function maxStretch(w: Warp, box: Bounds) {
+  return (
+    baseStretch(w, box) +
+    Math.abs(w.strength) * maskMotion(w, box) * maskSlope(w.region)
+  );
 }
 
 export function sweptBox(box: Bounds, w: Warp, inverse = false): Bounds {
@@ -196,38 +219,48 @@ export function planWarps(canonical: Bounds, stack: Warp[]) {
     stretch *= maxStretch(w, domain);
     domain = sweptBox(domain, w, true);
   }
-  // At a typical 100 cm camera distance, 256x already takes the float32
-  // progress threshold to 0.005 cm (5% of a fine voxel). Reject a scene
-  // we can't trace reliably instead of silently limiting its step divisor.
-  if (stretch > 256)
-    throw new Error(
-      "Combined stretch exceeds 256×. Reduce strengths or widen the transitions.",
-    );
   return { bounds, stretch, stack };
 }
 export type WarpPlan = ReturnType<typeof planWarps>;
 
-// Follow a landmark forward for the Eyes and Lips camera presets. The four
-// shears and the twist preserve their driving coordinates. The radial map
-// has strictly increasing radius, so a bounded bisection gives its inverse.
+// Follow an unmasked landmark for the Eyes and Lips camera presets.
+// Shears and twist preserve their driving coordinates. The radial map
+// has strictly increasing radius, so bisection gives its inverse.
+function forward(p: Point, w: Warp): Point {
+  if (w.type !== "bulge") return inverseMap(p, { ...w, strength: -w.strength });
+  const delta = p.map((x, i) => x - w.center[i]);
+  const r = Math.hypot(...delta);
+  if (!w.strength || r === 0 || r >= w.radius) return p;
+  let lo = 0,
+    hi = w.radius;
+  for (let i = 0; i < 36; i++) {
+    const mid = (lo + hi) / 2;
+    const source =
+      mid * (1 - w.strength * w.amount * (1 - (mid / w.radius) ** 2) ** 2);
+    if (source < r) lo = mid;
+    else hi = mid;
+  }
+  return delta.map((x, i) => w.center[i] + (x * (lo + hi)) / (2 * r)) as Point;
+}
+
+// A mask depends on the destination. For each trial weight m, solve the
+// unmasked map at that strength and look for m = mask(destination).
+// The residual brackets zero on [0,1] even when a warp folds back.
+function follow(p: Point, w: Warp): Point {
+  if (w.region.type === "whole") return forward(p, w);
+  if (mask(p, w.region) === 0) return p;
+  const whole: Warp = { ...w, region: { type: "whole" } };
+  let lo = 0,
+    hi = 1;
+  for (let i = 0; i < 40; i++) {
+    const m = (lo + hi) / 2;
+    const q = forward(p, { ...whole, strength: w.strength * m });
+    if (mask(q, w.region) > m) lo = m;
+    else hi = m;
+  }
+  return forward(p, { ...whole, strength: (w.strength * (lo + hi)) / 2 });
+}
+
 export function forwardPoint(point: Point, stack: Warp[]) {
-  return stack.reduce((p, w) => {
-    if (w.type !== "bulge")
-      return inverseMap(p, { ...w, strength: -w.strength });
-    const delta = p.map((x, i) => x - w.center[i]);
-    const r = Math.hypot(...delta);
-    if (!w.strength || r === 0 || r >= w.radius) return p;
-    let lo = 0,
-      hi = w.radius;
-    for (let i = 0; i < 36; i++) {
-      const mid = (lo + hi) / 2;
-      const source =
-        mid * (1 - w.strength * w.amount * (1 - (mid / w.radius) ** 2) ** 2);
-      if (source < r) lo = mid;
-      else hi = mid;
-    }
-    return delta.map(
-      (x, i) => w.center[i] + (x * (lo + hi)) / (2 * r),
-    ) as Point;
-  }, point);
+  return stack.reduce(follow, point);
 }

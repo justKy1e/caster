@@ -7,6 +7,7 @@ import {
 } from "./state/scene";
 import { planWarps } from "./warp/maps";
 import { cameraButtons, setupPanel, showHeads } from "./ui/inspection";
+import { showStacks } from "./ui/stacks";
 import { createCamera } from "./render/camera";
 import { createFrames } from "./render/frames";
 import { createPlaster } from "./render/plaster";
@@ -99,6 +100,11 @@ async function start() {
     const plan = planWarps(meta.bounds, activeWarps(next));
     plaster.setWarps(plan);
     scene = next;
+    showStacks(scene, (reordered) => {
+      clearTimeout(saveTimer);
+      applyScene(reordered);
+      history.pushState(null, "", sceneHash(reordered));
+    });
     mark(orbit.restore(scene.camera, plan));
     if (resolution) frames.refresh();
   }

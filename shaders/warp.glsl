@@ -19,8 +19,22 @@ float sine(float angle) {
   return x*(1.0 + u*p);
 }
 
+// Three low-frequency plane waves with seed-dependent phase. The length
+// of each wave vector before scaling is sqrt(5). Displace edges in cm.
+float edgeNoise(vec3 p,vec3 phase,float k,float amplitude) {
+  vec3 a=vec3(p.x+2.0*p.z,p.y-2.0*p.x,p.z+2.0*p.y)*k+phase;
+  return amplitude*(sine(a.x)+sine(a.y)+sine(a.z))/3.0;
+}
+
+// Each mask uses signed clearance into the selected region. The two
+// height ramps multiply so a thin band has no crease down its centre.
+float heightMask(float y,float bottom,float top,float softness) {
+  return ramp(0.0,softness,y-bottom)*ramp(0.0,softness,top-y);
+}
+
 vec3 twist(vec3 p, int axis, vec3 pivot, float bottom, float top, float angle) {
   // Rotate the perpendicular plane through -theta * (2h - 1).
+  if (angle == 0.0) return p;
   int i = (axis+1)%3, j = (axis+2)%3;
   float a = -angle*(2.0*ramp(bottom,top,p[axis])-1.0);
   vec2 v = vec2(p[i]-pivot[i],p[j]-pivot[j]);

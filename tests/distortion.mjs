@@ -4,7 +4,7 @@ import { ready } from "./render.mjs";
 
 // Read the first pass before FXAA can hide even a one-pixel miss. Flood
 // fill the background from the frame edge. Remaining clear pixels are holes.
-function inspectCoverage() {
+export function inspectCoverage(countSteps) {
   function measure(rgba, width, height) {
     const n = width * height;
     const visited = new Uint8Array(n);
@@ -44,18 +44,77 @@ function inspectCoverage() {
   }
 
   const gl = globalThis.WebGL2RenderingContext.prototype;
+  // For the stack studies only, attach a second output to the same draw.
+  // Store the primary sample count in two bytes, independent of FXAA.
+  const source = gl.shaderSource;
+  const call = "vec2 hit = trace(cameraPosition,dir,samples);";
+  if (countSteps)
+    gl.shaderSource = function (shader, code) {
+      if (code.includes(call))
+        code = code
+          .replace(
+            "out vec4 color;",
+            "layout(location=0) out vec4 color; layout(location=1) out vec4 counts;",
+          )
+          .replace(
+            call,
+            call +
+              " counts = vec4(float(samples%256),float(samples/256),0,255)/255.0;",
+          );
+      source.call(this, shader, code);
+    };
   const draw = gl.drawArrays;
   gl.drawArrays = function (...args) {
-    draw.apply(this, args);
-    if (!this.getParameter(this.FRAMEBUFFER_BINDING)) return;
+    if (!this.getParameter(this.FRAMEBUFFER_BINDING))
+      return draw.apply(this, args);
     const w = this.drawingBufferWidth,
       h = this.drawingBufferHeight;
+    let counts;
+    if (countSteps) {
+      const prev = this.getParameter(this.TEXTURE_BINDING_2D);
+      counts = this.createTexture();
+      this.bindTexture(this.TEXTURE_2D, counts);
+      this.texStorage2D(this.TEXTURE_2D, 1, this.RGBA8, w, h);
+      this.bindTexture(this.TEXTURE_2D, prev);
+      this.framebufferTexture2D(
+        this.FRAMEBUFFER,
+        this.COLOR_ATTACHMENT1,
+        this.TEXTURE_2D,
+        counts,
+        0,
+      );
+      this.drawBuffers([this.COLOR_ATTACHMENT0, this.COLOR_ATTACHMENT1]);
+    }
+    draw.apply(this, args);
     const rgba = new Uint8Array(w * h * 4);
     this.readPixels(0, 0, w, h, this.RGBA, this.UNSIGNED_BYTE, rgba);
-    globalThis.coverage = {
-      hash: globalThis.location.hash,
-      ...measure(rgba, w, h),
-    };
+    const coverage = { hash: globalThis.location.hash, ...measure(rgba, w, h) };
+    if (countSteps) {
+      this.readBuffer(this.COLOR_ATTACHMENT1);
+      this.readPixels(0, 0, w, h, this.RGBA, this.UNSIGNED_BYTE, rgba);
+      this.readBuffer(this.COLOR_ATTACHMENT0);
+      this.drawBuffers([this.COLOR_ATTACHMENT0]);
+      this.framebufferTexture2D(
+        this.FRAMEBUFFER,
+        this.COLOR_ATTACHMENT1,
+        this.TEXTURE_2D,
+        null,
+        0,
+      );
+      this.deleteTexture(counts);
+      let rays = 0,
+        total = 0,
+        max = 0;
+      for (let i = 0; i < rgba.length; i += 4) {
+        const steps = rgba[i] + 256 * rgba[i + 1];
+        if (!steps) continue;
+        rays++;
+        total += steps;
+        max = Math.max(max, steps);
+      }
+      Object.assign(coverage, { rays, total, max });
+    }
+    globalThis.coverage = coverage;
   };
 }
 
