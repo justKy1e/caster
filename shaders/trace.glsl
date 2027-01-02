@@ -10,12 +10,10 @@ vec2 intersectBox(vec3 origin, vec3 dir) {
 float sourceDistance(vec3 q) {
   // Grid edges include sub-voxel padding. GL places texel i at (i + 0.5) / N.
   float d = textureLod(volume, (q - gridMin) * inverseExtent, 0.0).r;
-#ifdef DISTORTED
   // Outside the positive walls, clamp-to-edge alone would extrude a thin
   // band forever. The distance to the source box is also a lower bound.
   vec3 outside = max(max(sourceMin-q,q-sourceMax),0.0);
-  if (any(greaterThan(outside,vec3(0.0)))) d = min(band,max(d,length(outside)));
-#endif
+  if (warped && any(greaterThan(outside,vec3(0.0)))) d = min(band,max(d,length(outside)));
   return d;
 }
 
@@ -33,37 +31,26 @@ vec2 trace(vec3 origin,vec3 dir,out int samples) {
   samples = 0;
   if (t > bounds.y) return vec2(-1.0,0.0);
   float lastDistance = 0.0, lastStep = 0.0;
-#ifdef DISTORTED
-  const int budget = 2048;
+  int budget = warped ? 2048 : 384;
   vec3 q = inverseWarp(origin+dir*t);
   float rate = 1.0;
-#else
-  const int budget = 384;
-#endif
   for (int i = 0; i < budget && t <= bounds.y; ++i) {
     samples++;
     // Stop within a fraction of a pixel, limited by the voxel pitch.
     float epsilon = min(0.05*voxel, max(0.005*voxel, 0.1*pixelAngle*t));
-#ifdef DISTORTED
-    float d = sourceDistance(q);
+    float d = warped ? sourceDistance(q) : sourceDistance(origin+dir*t);
     // Match the original float32 hit tolerance at grazing incidence. Bound
     // it for very long stacks so even a huge L cannot inflate the surface.
     float roundoff = min(0.10*voxel,t*2.0e-7*stretch);
-    epsilon = max(epsilon,max(voxel*0.02,roundoff));
-#else
-    float d = distanceAt(origin+dir*t);
-#endif
+    if (warped) epsilon = max(epsilon,max(voxel*0.02,roundoff));
     if (d < epsilon) {
       // Interpolate a crossing if a step passed through the surface.
       float offset = d < 0.0 ? lastStep * d / (lastDistance-d) : 0.0;
       return vec2(t,offset);
     }
     lastDistance = d;
-#ifdef DISTORTED
-    lastStep = advance(origin,dir,t,d,q,rate);
-#else
-    lastStep = d >= band ? band : max(0.95*d, 0.18*voxel);
-#endif
+    if (warped) lastStep = advance(origin,dir,t,d,q,rate);
+    else lastStep = d >= band ? band : max(0.95*d, 0.18*voxel);
     t += lastStep;
   }
   return vec2(t <= bounds.y ? -2.0 : -1.0,0.0);

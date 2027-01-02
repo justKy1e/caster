@@ -43,3 +43,16 @@ test("stats use drawn frame intervals and restart when quality changes", () => {
   expect(sample).toHaveBeenLastCalledWith();
   expect(draw).toHaveBeenLastCalledWith(true);
 });
+
+test("frames held during a compile do not inflate the stats", () => {
+  const draw = vi.fn().mockReturnValueOnce(false),
+    stats = vi.fn();
+  const frames = createFrames(draw, stats);
+  frames.refresh();
+  vi.advanceTimersByTime(1000);
+  expect(stats).not.toHaveBeenCalled();
+  expect(draw).toHaveBeenCalledTimes(1);
+  frames.refresh();
+  vi.advanceTimersByTime(510);
+  expect(stats).toHaveBeenLastCalledWith(10);
+});

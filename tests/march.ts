@@ -9,7 +9,7 @@ import {
   type Warp,
 } from "../src/state/scene";
 import { planWarps } from "../src/warp/maps";
-import { warpShader } from "../src/warp/shader";
+import { warpShader, warpData } from "../src/warp/shader";
 import chord from "../shaders/chord.glsl?raw";
 import trace from "../shaders/trace.glsl?raw";
 import { renderProbes } from "./probes";
@@ -140,6 +140,9 @@ export async function compareMarchers(browser: Browser) {
     const results = await page.evaluate(renderProbes, {
       volume: { data, dimensions: level.dimensions },
       points,
+      blocks: keys.map((key) =>
+        Array.from(warpData(activeWarps(readScene("#" + key, head)))),
+      ),
       shaders: keys.map((key) =>
         comparison(meta, level, activeWarps(readScene("#" + key, head))),
       ),

@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Vector3 } from "three";
+import { MOUSE, TOUCH, PerspectiveCamera, Vector3 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { forwardPoint, type WarpPlan } from "../warp/maps";
 import type { Camera, Point } from "../state/scene";
@@ -116,11 +116,23 @@ export function createCamera(canvas: HTMLCanvasElement, meta: Metadata) {
 
   return {
     camera,
+    setHead(next: Metadata) {
+      meta = next;
+    },
+    setPull(on: boolean) {
+      orbit.mouseButtons.LEFT = on ? null : MOUSE.ROTATE;
+      orbit.mouseButtons.RIGHT = on ? MOUSE.ROTATE : MOUSE.PAN;
+      orbit.touches.ONE = on ? null : TOUCH.ROTATE;
+      orbit.touches.TWO = on ? TOUCH.DOLLY_ROTATE : TOUCH.DOLLY_PAN;
+    },
+    onEnd(callback: () => void) {
+      orbit.addEventListener("end", callback);
+    },
     pose: () => ({
       position: camera.position.toArray(),
       target: orbit.target.toArray(),
     }),
-    restore(view: Camera, next: WarpPlan) {
+    setPlan(next: WarpPlan) {
       plan = next;
       if (plan.stack.length)
         center
@@ -128,6 +140,8 @@ export function createCamera(canvas: HTMLCanvasElement, meta: Metadata) {
           .add(new Vector3(...plan.bounds[1]))
           .multiplyScalar(0.5);
       else center.set(0, -1.6, -8.6);
+    },
+    restore(view: Camera) {
       if (typeof view === "object") {
         selected = null;
         orbit.target.fromArray(view.target);

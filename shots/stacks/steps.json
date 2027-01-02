@@ -40,7 +40,7 @@
     "key": "twist-ripple-drag",
     "view": "front",
     "rays": 418912,
-    "total": 9287659,
+    "total": 9287662,
     "mean": 22.17,
     "max": 315
   },
@@ -49,7 +49,7 @@
     "key": "twist-ripple-drag",
     "view": "three-quarter",
     "rays": 371254,
-    "total": 7635743,
+    "total": 7635737,
     "mean": 20.57,
     "max": 336
   },
@@ -58,7 +58,7 @@
     "key": "half-slice",
     "view": "front",
     "rays": 348528,
-    "total": 5231013,
+    "total": 5231011,
     "mean": 15.01,
     "max": 354
   },
@@ -76,7 +76,7 @@
     "key": "bend-pinch-slice",
     "view": "front",
     "rays": 491840,
-    "total": 8759921,
+    "total": 8759920,
     "mean": 17.81,
     "max": 246
   },
@@ -85,7 +85,7 @@
     "key": "bend-pinch-slice",
     "view": "three-quarter",
     "rays": 438804,
-    "total": 6939376,
+    "total": 6939375,
     "mean": 15.81,
     "max": 278
   },
@@ -94,7 +94,7 @@
     "key": "band-twist",
     "view": "front",
     "rays": 366336,
-    "total": 8881648,
+    "total": 8881649,
     "mean": 24.24,
     "max": 204
   },
@@ -103,7 +103,7 @@
     "key": "band-twist",
     "view": "three-quarter",
     "rays": 327286,
-    "total": 7845459,
+    "total": 7845451,
     "mean": 23.97,
     "max": 218
   }

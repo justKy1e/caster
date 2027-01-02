@@ -32,7 +32,13 @@ type Settings = {
     bottom: number;
     top: number;
   };
-  drag: { center: Point; direction: Point; distance: number; radius: number };
+  drag: {
+    pullDepth?: number;
+    center: Point;
+    direction: Point;
+    distance: number;
+    radius: number;
+  };
   bend: { angle: number; radius: number; axis: Axis; pivot: Point };
   bulge: { center: Point; radius: number; amount: number };
   slice: {
@@ -44,7 +50,12 @@ type Settings = {
 };
 export type Operator = keyof Settings;
 export type Warp = {
-  [K in Operator]: { type: K; strength: number; region: Region } & Settings[K];
+  [K in Operator]: {
+    type: K;
+    disabled?: boolean;
+    strength: number;
+    region: Region;
+  } & Settings[K];
 }[Operator];
 export type SceneState = {
   v: 1;
@@ -83,12 +94,12 @@ function axis(value: unknown): Axis {
   throw new Error("Use x, y or z for the axis.");
 }
 
-function region(value: unknown): Region {
+export function region(value: unknown, limit = 40): Region {
   if (value === undefined) return { type: "whole" };
   const f = fields(value);
   const { type } = f;
   if (type === "whole") return { type };
-  const softness = range(f.softness ?? 2, "Region softness", 0.25, 40);
+  const softness = range(f.softness ?? 2, "Region softness", 0.25, limit);
   const edge: { softness: number; noise?: EdgeNoise } = { softness };
   if (f.noise !== undefined) {
     const n = fields(f.noise);
@@ -112,8 +123,8 @@ function region(value: unknown): Region {
     case "sphere":
       return {
         type,
-        center: point(f.center ?? [0, 0, 0], "Sphere center"),
-        radius: range(f.radius ?? 6, "Sphere radius", 0.5, 40),
+        center: point(f.center ?? [0, 0, 0], "Sphere center", limit),
+        radius: range(f.radius ?? 6, "Sphere radius", 0.5, limit),
         ...edge,
       };
     case "half-space": {
@@ -138,8 +149,13 @@ export function warp(value: unknown): Warp {
   const read = (name: string, fallback: number, lo: number, hi: number) =>
     range(f[name] ?? fallback, name, lo, hi);
   const common = {
+    ...(f.disabled === true ? { disabled: true } : {}),
     strength: read("strength", 0.5, -1, 1),
-    region: region(f.region),
+    region: region(
+      type === "drag" && f.pullDepth !== undefined ? undefined : f.region,
+      // An unlinked stroke may have crossed the whole viewport.
+      type === "drag" ? 2e4 : 40,
+    ),
   };
   function band(bottom: number, top: number) {
     const a = read("bottom", bottom, -40, 40),
@@ -171,14 +187,20 @@ export function warp(value: unknown): Warp {
       const direction = point(f.direction ?? [1, 0, 0], "direction");
       if (Math.hypot(...direction) < 1e-6)
         throw new Error("Drag needs a non-zero direction.");
-      return {
+      const isPull = f.pullDepth !== undefined;
+      const drag: Drag = {
         type,
         ...common,
         direction,
-        center: point(f.center ?? [0, -4, 2.5], "center"),
-        distance: read("distance", 11, 0, 18),
+        center: point(f.center ?? [0, -4, 2.5], "center", 1e4),
+        distance: read("distance", 11, 0, 1e4),
         radius: read("radius", 4.5, 1, 30),
       };
+      if (isPull) {
+        drag.pullDepth = read("pullDepth", 4.5, 0.5, 1e4);
+        alignPull(drag);
+      }
+      return drag;
     }
     case "bend":
       return {
@@ -213,10 +235,43 @@ export function warp(value: unknown): Warp {
   }
 }
 
+export type Drag = Extract<Warp, { type: "drag" }>;
+
+// At c+d both the perpendicular weight and the sphere weight are exactly
+// one. Keep the support wide enough to avoid a second copy at c.
+export function alignPull(w: Drag) {
+  if (w.pullDepth === undefined) return;
+  const length = w.strength * w.distance;
+  const scale = length / Math.hypot(...w.direction);
+  const center = w.center.map((x, i) => x + w.direction[i] * scale) as Point;
+  const radius = Math.max(w.pullDepth, 1.75 * Math.abs(length));
+  w.region = { type: "sphere", center, radius, softness: radius };
+}
+
+export function makePull(center: Point, delta: Point, radius: number): Drag {
+  const distance = Math.hypot(...delta);
+  const direction: Point = distance
+    ? (delta.map((v) => v / distance) as Point)
+    : [1, 0, 0];
+  const w: Drag = {
+    type: "drag",
+    strength: 1,
+    region: { type: "whole" },
+    direction,
+    center,
+    distance,
+    radius,
+    pullDepth: radius,
+  };
+  alignPull(w);
+  return w;
+}
+
+export const stackLimit = 24;
 function stack(value: unknown) {
   if (value === undefined) return [];
-  if (!Array.isArray(value) || value.length > 8)
-    throw new Error("Use an array of up to eight warps per stack.");
+  if (!Array.isArray(value) || value.length > stackLimit)
+    throw new Error("Use an array of up to 24 warps per stack.");
   return value.map(warp);
 }
 
@@ -265,13 +320,21 @@ export function sceneHash(scene: SceneState) {
 }
 
 // Lists are in sculpting order. Sampling has to undo the last operation first.
-export function activeWarps(scene: SceneState) {
-  return [...scene.headWarps[scene.head], ...scene.warps].filter(
-    (w) => w.strength !== 0,
+export function orderedWarps(scene: SceneState) {
+  return [...scene.headWarps[scene.head], ...scene.warps].map((w) =>
+    w.disabled ? { ...w, strength: 0 } : w,
   );
 }
 
+export function activeWarps(scene: SceneState) {
+  return orderedWarps(scene).filter((w) => w.strength !== 0);
+}
+
 export type StackId = HeadId | "global";
+
+export function stackOf(scene: SceneState, id: StackId) {
+  return id === "global" ? scene.warps : scene.headWarps[id];
+}
 
 // Preserve every other stack, including the head currently out of view.
 export function moveWarp(
@@ -280,7 +343,7 @@ export function moveWarp(
   from: number,
   to: number,
 ): SceneState {
-  const stack = [...(id === "global" ? scene.warps : scene.headWarps[id])];
+  const stack = [...stackOf(scene, id)];
   if (
     ![from, to].every((i) => Number.isInteger(i) && i >= 0 && i < stack.length)
   )

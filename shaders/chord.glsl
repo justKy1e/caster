@@ -1,4 +1,3 @@
-#ifdef DISTORTED
 // Work in world cm. q is F(origin + t*dir), where F is the inverse stack.
 // The 5% margin applies to the raw clearance, including saturated samples.
 // Keep a unit floor on the estimate so a local contraction cannot launch
@@ -25,4 +24,3 @@ float advance(vec3 origin, vec3 dir, float t, float d,
   q = fallback;
   return h;
 }
-#endif

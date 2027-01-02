@@ -4,6 +4,18 @@ Distorted plaster heads for drawing reference
 
 [Open Caster](https://justky1e.github.io/caster/) to study either scan under matte plaster lighting. [Compare the camera views and close-ups](shots/render/README.md).
 
+## Sculpt a head
+
+[See the controls and a 2× export](shots/interface/README.md).
+
+- Press **G** for Pull and drag any point on the cast. The circle marks the brush size. Adjust it with `[` and `]` or the slider. Right-drag or use two fingers to orbit in Pull. Press **V** to return to Orbit.
+- Each stroke becomes an editable **Pull**. Size controls the width across the stroke. Depth controls how far the soft sphere reaches, with a minimum of 1.75 times the displacement. Change the grab position, distance, direction or tilt to move the pull. Its sphere follows the destination. Choosing another **Where** option turns the stroke into an ordinary drag.
+- Choose **Add distortion** to start an operator at 50%. A direct pull uses the full pointer displacement. Negative strength reverses a distortion. Click an entry to expand it. The eye toggles its effect without losing its settings. Use the arrows to move it, the overlapping squares to duplicate it and the bin to delete it.
+- Type in a value box or drag the slider. Hold Shift for fine movement and double-click to reset. A blue line marks the height being adjusted. Under **Where**, choose the whole head, a height band, a sphere or one side. Edge softness and wobble are measured in centimetres.
+- Check **Apply to both heads** when adding a global distortion. Pull appends to the global stack when present. Otherwise it stays on this head. Switching heads preserves both lists.
+- **Reset** returns to the front view and clears the current head and global distortions. Presets replace those same stacks. The other head’s own list stays intact. Use **Z** or **Ctrl/Cmd+Z** to undo a complete drag or edit. Add Shift to redo.
+- **Copy link** shares both heads’ stacks and the camera. **Save PNG** or **E** renders the current view at twice the viewport’s CSS width and height, with full shadows and antialiasing. Brush and guide overlays stay out of the PNG.
+
 ## Inspect a head
 
 - Drag to orbit, Shift-drag or right-drag to pan, and scroll to zoom. On touchscreens use two fingers to pan or pinch.
@@ -28,7 +40,7 @@ Choose a study, then press `2` for the three-quarter view or `1` for the front. 
 | [Bend, pinch and slice](https://justky1e.github.io/caster/?head=womans-head#bend-pinch-slice)        | Woman’s Head | The two heads bend in opposite directions under the same pinch and slice.               |
 | [Pinch, band twist, ripple and bend](https://justky1e.github.io/caster/?head=womans-head#band-twist) | Woman’s Head | A noisy height band confines the twist within a stack of four full-strength operations. |
 
-The **Head stack** applies to the selected scan first. The **Global stack** follows it on either scan. Use the up and down arrows beside an operator to change its position in a stack. Switch scans with the head picker to see that scan’s own order. The address updates when you reorder, move the camera or switch scans. Copy it to share the result.
+The **Head stack** applies to the selected scan first. The **Global stack** follows it on either scan. Use the up and down arrows beside an operator to change its position in a stack. Switch scans with the head picker to see that scan’s own order.
 
 ### Limit an operator to a region
 
@@ -43,11 +55,11 @@ Each operator in the scene JSON accepts a `region`. Omit it for the whole head. 
 
 Add `"noise":{"seed":13,"amplitude":0.4,"wavelength":10}` inside a region to vary its boundary. Amplitude and wavelength are in centimetres. Reuse the same integer seed to repeat a pattern. [The six studies](src/state/studies.json) show complete settings you can edit in the URL hash.
 
-## Try a distortion
+## Distortion links and settings
 
 [Twist](https://justky1e.github.io/caster/?head=napoleon#%7B%22warps%22%3A%5B%7B%22type%22%3A%22twist%22%2C%22strength%22%3A0.5%7D%5D%7D) · [Ripple](https://justky1e.github.io/caster/?head=womans-head#%7B%22warps%22%3A%5B%7B%22type%22%3A%22ripple%22%2C%22strength%22%3A1%7D%5D%7D) · [Drag](https://justky1e.github.io/caster/?head=napoleon#%7B%22warps%22%3A%5B%7B%22type%22%3A%22drag%22%2C%22strength%22%3A1%7D%5D%7D) · [Bend](https://justky1e.github.io/caster/?head=womans-head#%7B%22warps%22%3A%5B%7B%22type%22%3A%22bend%22%2C%22strength%22%3A1%7D%5D%7D) · [Bulge / pinch](https://justky1e.github.io/caster/?head=napoleon#%7B%22warps%22%3A%5B%7B%22type%22%3A%22bulge%22%2C%22strength%22%3A-1%7D%5D%7D) · [Slice offset](https://justky1e.github.io/caster/?head=womans-head#%7B%22warps%22%3A%5B%7B%22type%22%3A%22slice%22%2C%22strength%22%3A0.5%7D%5D%7D)
 
-You can change a number in the address bar and press Enter. The part after `#` accepts either a study name or JSON. The browser may escape the punctuation. To start fresh, replace the whole address with a short example like this one.
+The controls update the address automatically. You can also edit the link directly. The part after `#` accepts either a study name or JSON. The browser may escape the punctuation. To start fresh, replace the whole address with a short example like this one.
 
 ```text
 https://justky1e.github.io/caster/#{"head":"napoleon","warps":[{"type":"drag","strength":0.65,"distance":8}]}
@@ -83,7 +95,7 @@ Put operators in the order you want to apply them. This versioned scene gives Wo
 
 The hash takes priority over `?head=`. Use a camera number from 1 to 7, `"eyes"` or `"lips"`. Orbiting saves the camera position and target in the URL. Copy the address to share the view. Put device options such as `?res=320&stats=1` before the hash.
 
-Each stack accepts up to eight entries. [The scene reader](src/state/scene.ts) lists the parameter ranges. A very strong operation with a narrow transition can fold the surface back on itself. Increase the softness or reduce the strength to open up a fold.
+Each stack accepts up to 24 entries. [The scene reader](src/state/scene.ts) lists the parameter ranges. A very strong operation with a narrow transition can fold the surface back on itself. Increase the softness or reduce the strength to open up a fold.
 
 The renderer checks the distance between two inverse-mapped points before taking a step. It uses the previous step’s measured stretch to propose the next one. Both camera and shadow rays reuse the accepted point. A saturated 1.5 cm sample supplies clearance only. The [conservative stretch bound](src/warp/maps.ts) provides a fallback after eight unsuccessful trials.
 

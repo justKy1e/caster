@@ -23,8 +23,77 @@
         </svg>
         Caster
       </h1>
-      <span class="material">Plaster</span>
+      <div id="tools" role="group" aria-label="Tools">
+        <button
+          id="orbit"
+          aria-pressed="true"
+          aria-keyshortcuts="V"
+          title="Orbit (V)"
+        >
+          <svg viewBox="0 0 20 20">
+            <circle cx="10" cy="10" r="5.6" />
+            <path d="M4 9C-4 16 7 17 15 11S15 3 12 5M1.7 9.6l2.8-1-.3 3" />
+          </svg>
+          Orbit <kbd aria-hidden="true">V</kbd>
+        </button>
+        <button
+          id="pull"
+          aria-pressed="false"
+          aria-keyshortcuts="G"
+          title="Pull (G)"
+        >
+          <svg viewBox="0 0 20 20">
+            <circle cx="7" cy="13" r="5" />
+            <path d="M7 13 17 3m-6 0h6v6" />
+          </svg>
+          Pull <kbd aria-hidden="true">G</kbd>
+        </button>
+      </div>
       <output id="progress" aria-live="polite"></output>
+      <div id="history">
+        <button
+          id="undo"
+          title="Undo (Z)"
+          aria-label="Undo"
+          aria-keyshortcuts="Z Control+Z Meta+Z"
+          disabled
+        >
+          <svg viewBox="0 0 20 20">
+            <path d="M7 3 2 8l5 5M2 8h10a5 5 0 1 1 0 10H9" />
+          </svg>
+        </button>
+        <button
+          id="redo"
+          title="Redo (Shift+Z)"
+          aria-label="Redo"
+          aria-keyshortcuts="Shift+Z"
+          disabled
+        >
+          <svg viewBox="0 0 20 20">
+            <path d="m13 3 5 5-5 5m5-5H8a5 5 0 1 0 0 10h3" />
+          </svg>
+        </button>
+        <button id="reset" title="Reset the view and distortions on this head">
+          Reset
+        </button>
+      </div>
+      <button id="copy" title="Copy link" aria-label="Copy link">
+        <svg viewBox="0 0 20 20">
+          <path
+            d="m8 12 4-4m-2-2 3-3a3.54 3.54 0 0 1 5 5l-3 3a3.54 3.54 0 0 1-5 0m0 3-3 3a3.54 3.54 0 1 1-5-5l3-3a3.54 3.54 0 0 1 5 0"
+          />
+        </svg>
+      </button>
+      <button
+        id="save"
+        title="Save PNG at 2× (E)"
+        aria-keyshortcuts="E"
+        disabled
+      >
+        <svg viewBox="0 0 20 20">
+          <path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4" /></svg
+        >Save PNG<span>2×</span>
+      </button>
       <button
         id="toggle"
         aria-controls="panel"
@@ -41,6 +110,8 @@
     </header>
     <main>
       <canvas aria-label="3D viewport"></canvas>
+      <div id="cursor" aria-hidden="true"><div id="ring" hidden></div></div>
+      <output id="notice" hidden></output>
       <output id="stats" aria-live="off" hidden></output>
       <p role="alert" hidden>
         Caster needs WebGL2 with 3D textures. Enable hardware acceleration or
@@ -58,7 +129,7 @@
             />
             <circle cx="8" cy="8" r="1" />
           </svg>
-          Drag to orbit</span
+          <span id="gesture">Drag to orbit</span></span
         >
         <span
           ><svg viewBox="0 0 16 16">
@@ -66,8 +137,8 @@
               d="M2 8h12M8 2v12m-2-10 2-2 2 2M6 12l2 2 2-2M4 6 2 8l2 2m8-4 2 2-2 2"
             />
           </svg>
-          <span class="mouse">Shift + drag to pan</span
-          ><span class="touch">Two fingers to pan</span></span
+          <span id="secondary" class="mouse">Shift + drag to pan</span
+          ><span class="touch" id="two">Two fingers to pan</span></span
         >
         <span
           ><svg viewBox="0 0 16 16">
@@ -95,7 +166,35 @@
         <select id="head" disabled></select>
         <p id="artist"></p>
       </section>
-      <section id="stacks" aria-label="Distortions" hidden></section>
+      <section id="distort">
+        <h2>
+          Distort
+          <button id="add" aria-controls="choices" aria-expanded="false">
+            <svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></svg>
+            Add distortion
+            <svg viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg>
+          </button>
+        </h2>
+        <div id="choices" hidden>
+          <div id="types" role="group" aria-label="Add distortion"></div>
+          <label
+            ><input type="checkbox" id="shared" /> Apply to both heads</label
+          >
+        </div>
+        <div class="field">
+          <label for="preset">Preset</label>
+          <select id="preset">
+            <option value="plain">Undistorted</option>
+            <option value="soft-twist">Soft twist</option>
+            <option value="ripple">Ripple</option>
+            <option value="nose-pull">Nose pull</option>
+            <option value="half-slice">Half-face slice</option>
+            <option value="custom" hidden disabled>Custom</option>
+          </select>
+        </div>
+        <div id="brush" hidden></div>
+        <div id="stacks" aria-label="Distortions"></div>
+      </section>
       <section>
         <h2>Camera <span>85 mm</span></h2>
         <div id="views" role="group" aria-label="Camera views"></div>

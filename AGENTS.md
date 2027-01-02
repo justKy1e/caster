@@ -119,7 +119,9 @@ All operators work in canonical space, and strength 0 is always the identity.
 
 **Regions and stacks**
 - Each operator has a region: whole head, height band, sphere or half-space. The region has a softness in cm and optional low-frequency seeded noise on its edge, so boundaries don't look ruled.
-- There is one operator stack per head and one global stack. Stacks can be reordered.
+- There is one operator stack per head and one global stack. Each accepts up to 24 entries. Apply the current head first and the global stack last. Hide the global stack until it has an entry.
+- Keep live values in uniforms. Only changes to types, order, axis or region type can require recompilation. Keep the current image visible during compilation. Group consecutive pulls in one uniform-array loop and reserve the final run even when empty.
+- Pull traces the already distorted surface on the CPU. For a grab at c with view-plane displacement d, use a drag at c and a sphere at c + d. Set edge softness equal to the sphere radius and keep that radius at least 1.75 times the displacement length. Append to the last applied stack. Keep the camera fixed during edits.
 
 **Tests**
 - Every inverse map has a TypeScript reference implementation, with unit tests for identity at strength 0, continuity (finite-difference checks over a grid) and the Jacobian bound used for the step scale.
@@ -150,11 +152,13 @@ All operators work in canonical space, and strength 0 is always the identity.
 - Write labels in plain artist language ("Twist", "Band top", "Edge softness"), not shader terms.
 
 **Controls**
+- Orbit (V) and Pull (G) work with a mouse, touch or Apple Pencil. In Pull, use right-drag or two fingers to orbit. Adjust brush size with the slider or the bracket keys.
+- Distort offers all six types, starting at 50% when added from the menu. Each entry has enable, strength, duplicate, delete, reorder and Where controls. Show height guides during adjustments. Presets include Undistorted, Soft twist, Ripple, Nose pull and Half-face slice.
 - Every slider shows its value with units (°, cm, %, mm) and accepts typed input. Double-click resets it to the default, and Shift-drag gives fine control.
 - Keyboard: `1`–`7` camera presets, `F` frame, `Z` / `Shift+Z` undo and redo, `E` export, `L` cycle looks, `M` toggle mask, `H` hide panel.
 
 **State**
-- Every change can be undone and redone.
+- Every change can be undone and redone. One continuous gesture is one history step. Support Ctrl/Cmd+Z as well as Z, with Shift for redo. Switch heads without reloading.
 - State is one serializable object kept in the URL hash, so a view can be shared by link. A "Copy link" button copies it.
 
 **Other**
@@ -212,25 +216,28 @@ All operators work in canonical space, and strength 0 is always the identity.
 
 ## Milestones
 
+**Every feature ships with its controls.** Include the artist-facing controls, undo, URL state and interaction tests in the same milestone as the feature. A URL-only feature is incomplete.
+
 - **M0, scaffold.**
   - Set up Vite with strict TypeScript, lint, format, unit tests and the Playwright `shots` script.
   - Add a GitHub Actions workflow that runs lint, tests and build on every pull request and every push to `main`.
   - Build with `BASE_PATH=/caster/` and deploy `dist/` to GitHub Pages on every push to `main`.
   - The deployed page shows the viewport and an empty panel shell.
-- **M1, one head (the riskiest part; do it before any UI).**
+- **M1, one head.**
   - Build `bake_head.py`, `calibrate.html`, the volume loader, the sphere tracer, plaster lighting and the orbit camera.
   - Deliver screenshots of one head at resolutions 128, 256 and 320, each with a front view and close-ups of the eyes and lips.
   - Include a table of file size, GPU memory and fps for each resolution, and a recommendation.
 - **M2, distortion.**
   - Build every operator, regions, per-head stacks, the CPU reference, tests and safe stepping.
   - Deliver screenshots of each operator at default and maximum strength.
+  - Ship the Distort panel and Pull tool, head switching, presets, history, reset, keyboard shortcuts, share links and full-quality 2× PNG export. Test real pointer input, cursor accuracy and shader reuse, including the iPad landscape layout.
 - **M3, fusion.**
-  - Build the second head, the three fusion modes, masks and presets.
+  - Build the second head, the three fusion modes, masks and presets with Heads and Fuse controls.
   - Deliver seam close-ups.
 - **M4, light and looks.**
-  - Build the light rig including Two worlds, value bands, palettes, lines and the mask overlay.
-- **M5, UI.**
-  - Complete every panel section, undo and redo, URL state, keyboard shortcuts and export (PNG sizes, reference sheet and JSON).
+  - Build the light rig including Two worlds, value bands, palettes, lines and the mask overlay with the Light and Look controls and shortcuts.
+- **M5, export and interface refinement.**
+  - Add the remaining PNG sizes and transparency, reference sheet and JSON save/load with their controls. Review the whole interface, shortcuts, undo and sharing together.
 - **M6, polish and publish.**
   - Do a performance pass.
   - Write a README with real screenshots and a short GIF captured from the app.

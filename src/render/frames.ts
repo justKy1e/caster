@@ -1,7 +1,7 @@
 // Render on demand. Stats mode continuously draws actual frames so that an
 // idle full-resolution view can be measured separately from interaction.
 export function createFrames(
-  draw: (moving: boolean) => void,
+  draw: (moving: boolean) => void | false,
   stats?: (ms?: number) => void,
 ) {
   let moving = false;
@@ -19,7 +19,9 @@ export function createFrames(
   }
   function frame() {
     pending = false;
-    draw(moving);
+    // During a head change or compilation the last image remains on screen.
+    // Resume with refresh() when ready and count only actual draws.
+    if (draw(moving) === false) return;
     if (!stats) return;
     const now = performance.now();
     if (!start) {

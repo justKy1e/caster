@@ -16,7 +16,8 @@ export function setupPanel() {
   setHidden(matchMedia("(max-width: 700px)").matches);
   button.addEventListener("click", () => setHidden(!panel.hidden));
   window.addEventListener("keydown", (event) => {
-    if (isPanelShortcut(event)) setHidden(!panel.hidden);
+    if (!(event.target instanceof HTMLInputElement) && isPanelShortcut(event))
+      setHidden(!panel.hidden);
   });
 }
 
@@ -27,11 +28,16 @@ export function showHeads(
 ) {
   const picker = document.querySelector<HTMLSelectElement>("#head")!;
   for (const head of heads) picker.add(new Option(head.name, head.id));
-  picker.value = current.id;
+
   picker.disabled = false;
   picker.addEventListener("change", () => {
     choose(picker.value as HeadId);
+    picker.blur();
   });
+  updateHead(current);
+}
+export function updateHead(current: Head) {
+  document.querySelector<HTMLSelectElement>("#head")!.value = current.id;
   const { artist, date, medium, collection } = current.credit;
   document.querySelector("#artist")!.textContent =
     `${artist} · ${date} · ${medium}`;
@@ -92,6 +98,7 @@ export function cameraButtons(select: (view: View | null) => void) {
       e.metaKey ||
       e.ctrlKey ||
       e.repeat ||
+      e.target instanceof HTMLInputElement ||
       e.target instanceof HTMLSelectElement
     )
       return;
