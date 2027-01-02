@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Caster</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%23242629'/%3E%3Cpath d='M17.5 4.4A9.4 9.4 0 1 0 18 19.2M17.5 4.4c-5 0-9 3.4-9 7.6s4 7.6 9.5 7.2M17.5 4.4C12 8 12 16.5 18 19.2' fill='none' stroke='white' stroke-width='1.6'/%3E%3C/svg%3E"
+    />
     <meta
       name="description"
       content="Distorted plaster heads for drawing reference"
@@ -11,22 +15,25 @@
   </head>
   <body>
     <header>
-      <h1>Caster</h1>
+      <h1>
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M17.5 4.4A9.4 9.4 0 1 0 18 19.2M17.5 4.4c-5 0-9 3.4-9 7.6s4 7.6 9.5 7.2M17.5 4.4C12 8 12 16.5 18 19.2"
+          />
+        </svg>
+        Caster
+      </h1>
+      <span class="material">Plaster</span>
+      <output id="progress" aria-live="polite"></output>
       <button
+        id="toggle"
         aria-controls="panel"
         aria-expanded="true"
         aria-keyshortcuts="H"
         title="Hide panel (H)"
         aria-label="Hide panel"
       >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 18 18"
-          fill="none"
-          stroke="currentColor"
-          aria-hidden="true"
-        >
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
           <rect x="1.5" y="2.5" width="15" height="13" rx="1" />
           <path d="M11.5 3v12" />
         </svg>
@@ -34,12 +41,90 @@
     </header>
     <main>
       <canvas aria-label="3D viewport"></canvas>
+      <output id="stats" aria-live="off" hidden></output>
       <p role="alert" hidden>
         Caster needs WebGL2 with 3D textures. Enable hardware acceleration or
         try another browser.
       </p>
+      <footer>
+        <span
+          ><svg viewBox="0 0 16 16">
+            <ellipse
+              cx="8"
+              cy="8"
+              rx="6.6"
+              ry="3.1"
+              transform="rotate(-28 8 8)"
+            />
+            <circle cx="8" cy="8" r="1" />
+          </svg>
+          Drag to orbit</span
+        >
+        <span
+          ><svg viewBox="0 0 16 16">
+            <path
+              d="M2 8h12M8 2v12m-2-10 2-2 2 2M6 12l2 2 2-2M4 6 2 8l2 2m8-4 2 2-2 2"
+            />
+          </svg>
+          <span class="mouse">Shift + drag to pan</span
+          ><span class="touch">Two fingers to pan</span></span
+        >
+        <span
+          ><svg viewBox="0 0 16 16">
+            <circle cx="6.5" cy="6.5" r="4.7" />
+            <path d="m10 10 4 4" />
+          </svg>
+          <span class="mouse">Scroll to zoom</span
+          ><span class="touch">Pinch to zoom</span></span
+        >
+        <button
+          id="frame"
+          title="Frame head (F)"
+          aria-keyshortcuts="F"
+          disabled
+        >
+          <svg viewBox="0 0 16 16">
+            <path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4" /></svg
+          >Frame <kbd>F</kbd>
+        </button>
+      </footer>
     </main>
-    <aside id="panel" aria-label="Settings"></aside>
+    <aside id="panel" aria-label="Settings">
+      <section>
+        <h2><label for="head">Head</label><output id="level"></output></h2>
+        <select id="head" disabled></select>
+        <p id="artist"></p>
+      </section>
+      <section>
+        <h2>Camera <span>85 mm</span></h2>
+        <div id="views" role="group" aria-label="Camera views"></div>
+      </section>
+      <section>
+        <h2>Close-ups</h2>
+        <div id="details">
+          <button data-detail="eyes" disabled>
+            <svg viewBox="0 0 20 20">
+              <path d="M1 10Q10-2 19 10Q10 22 1 10Z" />
+              <circle cx="10" cy="10" r="3.5" /></svg
+            >Eyes
+          </button>
+          <button data-detail="lips" disabled>
+            <svg viewBox="0 0 20 20">
+              <path
+                d="M1 10Q7 4 10 6Q13 4 19 10Q10 20 1 10ZM1 10q5-1 9 0 4-1 9 0"
+              /></svg
+            >Lips
+          </button>
+        </div>
+      </section>
+      <section id="source" hidden>
+        <p id="collection"></p>
+        <a target="_blank" rel="noopener noreferrer"
+          >Three D Scans
+          <svg viewBox="0 0 16 16"><path d="M4 12 12 4M4 4h8v8" /></svg>
+        </a>
+      </section>
+    </aside>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

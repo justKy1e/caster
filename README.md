@@ -2,7 +2,24 @@
 
 Distorted plaster heads for drawing reference
 
-The main page is a viewport shell. Use [Calibration](https://justky1e.github.io/caster/calibrate.html) to mark a scan.
+[Open Caster](https://justky1e.github.io/caster/) to study either scan under matte plaster lighting. The current renderer shows the undistorted casts. [Compare the camera views and close-ups](shots/render/README.md).
+
+## Inspect a head
+
+- Drag to orbit, Shift-drag or right-drag to pan, and scroll to zoom. On touchscreens use two fingers to pan or pinch.
+- Choose a camera view with `1`–`7`. Use **Eyes** and **Lips** for detail, `F` to frame the head at the current angle, and `H` to hide or show the panel. The camera uses an 85 mm lens. The lights move with it.
+- The page displays the 128 preview first. It then loads 256 by default. Use `?res=128` to keep the preview or `?res=320` to load 320 directly after the preview.
+
+| Scan         | Preview                                                            | Default                                                    | Highest detail                                                     |
+| ------------ | ------------------------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------ |
+| Napoléon Ier | [128](https://justky1e.github.io/caster/?head=napoleon&res=128)    | [256](https://justky1e.github.io/caster/?head=napoleon)    | [320](https://justky1e.github.io/caster/?head=napoleon&res=320)    |
+| Woman’s Head | [128](https://justky1e.github.io/caster/?head=womans-head&res=128) | [256](https://justky1e.github.io/caster/?head=womans-head) | [320](https://justky1e.github.io/caster/?head=womans-head&res=320) |
+
+## Measure performance
+
+Open [Caster with statistics](https://justky1e.github.io/caster/?stats=1) or append `&stats=1` to a head link. This mode renders continuously. It shows the average interval between rendered animation frames, the corresponding fps and the drawing buffer size in pixels. The interval includes browser scheduling and display refresh. Normal viewing draws on demand.
+
+Orbit continuously for a few seconds, then release and let the image settle. During motion each dimension is halved. After 150 ms without input the full resolution, soft shadows, smoothed normals and edge antialiasing return. The timing average restarts when quality changes. The volume resolution stays fixed while orbiting.
 
 ## Mark a head
 
@@ -36,6 +53,6 @@ Use Node.js 24 and run `npm ci` followed by `npm run dev`.
 - `npm run lint` checks ESLint and Prettier. Use `npm run format` to format files.
 - `npm test` runs Vitest.
 - `npm run build` checks strict TypeScript and builds the static site into `dist/`.
-- Run `npx playwright install chromium` once, then `npm run shots` to check the shell and calibration and regenerate the views in `shots/`. The calibration check uses `unzip` to temporarily extract the two scans. To use installed Chromium, set `CHROMIUM_PATH` to its executable instead.
+- Run `npx playwright install chromium` once, then `BASE_PATH=/caster/ npm run shots` to build the production site, check the renderer and calibration, and regenerate the views in `shots/`. The calibration check uses `unzip` to temporarily extract the two scans. To use installed Chromium, set `CHROMIUM_PATH` to its executable instead.
 
 GitHub Actions checks pull requests and pushes to main. On pushes to `main`, the Pages workflow builds with `BASE_PATH=/caster/` and publishes `dist/` to https://justky1e.github.io/caster/. Select GitHub Actions as the deployment source in Settings → Pages. Local builds default to `/`.
