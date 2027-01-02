@@ -1,3 +1,5 @@
+import studies from "./studies.json";
+
 // All scene data is JSON. Distances are centimetres and angles are degrees.
 // Download resolution and the stats overlay remain device/query preferences.
 export type Point = [number, number, number];
@@ -5,6 +7,15 @@ export type Axis = "x" | "y" | "z";
 export type HeadId = "napoleon" | "womans-head";
 export type Camera =
   number | "eyes" | "lips" | { position: Point; target: Point };
+
+export type EdgeNoise = { seed: number; amplitude: number; wavelength: number };
+export type Region =
+  | { type: "whole" }
+  | ({ softness: number; noise?: EdgeNoise } & (
+      | { type: "band"; bottom: number; top: number }
+      | { type: "sphere"; center: Point; radius: number }
+      | { type: "half-space"; normal: Point; offset: number }
+    ));
 
 type Settings = {
   twist: {
@@ -33,7 +44,7 @@ type Settings = {
 };
 export type Operator = keyof Settings;
 export type Warp = {
-  [K in Operator]: { type: K; strength: number } & Settings[K];
+  [K in Operator]: { type: K; strength: number; region: Region } & Settings[K];
 }[Operator];
 export type SceneState = {
   v: 1;
@@ -72,12 +83,64 @@ function axis(value: unknown): Axis {
   throw new Error("Use x, y or z for the axis.");
 }
 
+function region(value: unknown): Region {
+  if (value === undefined) return { type: "whole" };
+  const f = fields(value);
+  const { type } = f;
+  if (type === "whole") return { type };
+  const softness = range(f.softness ?? 2, "Region softness", 0.25, 40);
+  const edge: { softness: number; noise?: EdgeNoise } = { softness };
+  if (f.noise !== undefined) {
+    const n = fields(f.noise);
+    const seed = range(n.seed ?? 1, "Noise seed", 0, 2147483647);
+    if (!Number.isInteger(seed))
+      throw new Error("Noise seed must be an integer.");
+    edge.noise = {
+      seed,
+      amplitude: range(n.amplitude ?? 0.4, "Noise amplitude", 0, 4),
+      wavelength: range(n.wavelength ?? 10, "Noise wavelength", 4, 80),
+    };
+  }
+  switch (type) {
+    case "band": {
+      const bottom = range(f.bottom ?? -10, "Band bottom", -40, 40);
+      const top = range(f.top ?? 0, "Band top", -40, 40);
+      if (top <= bottom)
+        throw new Error("Region top must be above the bottom.");
+      return { type, bottom, top, ...edge };
+    }
+    case "sphere":
+      return {
+        type,
+        center: point(f.center ?? [0, 0, 0], "Sphere center"),
+        radius: range(f.radius ?? 6, "Sphere radius", 0.5, 40),
+        ...edge,
+      };
+    case "half-space": {
+      const normal = point(f.normal ?? [1, 0, 0], "Plane normal");
+      if (Math.hypot(...normal) < 1e-6)
+        throw new Error("Use a nonzero normal.");
+      return {
+        type,
+        normal,
+        offset: range(f.offset ?? 0, "Plane offset", -40, 40),
+        ...edge,
+      };
+    }
+    default:
+      throw new Error("Use whole, band, sphere or half-space for the region.");
+  }
+}
+
 export function warp(value: unknown): Warp {
   const f = fields(value);
   const { type } = f;
   const read = (name: string, fallback: number, lo: number, hi: number) =>
     range(f[name] ?? fallback, name, lo, hi);
-  const strength = read("strength", 0.5, -1, 1);
+  const common = {
+    strength: read("strength", 0.5, -1, 1),
+    region: region(f.region),
+  };
   function band(bottom: number, top: number) {
     const a = read("bottom", bottom, -40, 40),
       b = read("top", top, -40, 40);
@@ -89,7 +152,7 @@ export function warp(value: unknown): Warp {
     case "twist":
       return {
         type,
-        strength,
+        ...common,
         angle: read("angle", 75, 0, 120),
         ...band(-9, 6),
         axis: axis(f.axis ?? "y"),
@@ -98,7 +161,7 @@ export function warp(value: unknown): Warp {
     case "ripple":
       return {
         type,
-        strength,
+        ...common,
         amplitude: read("amplitude", 4, 0, 8),
         wavelength: read("wavelength", 11, 4, 60),
         phase: read("phase", 35, -360, 360),
@@ -110,7 +173,7 @@ export function warp(value: unknown): Warp {
         throw new Error("Drag needs a non-zero direction.");
       return {
         type,
-        strength,
+        ...common,
         direction,
         center: point(f.center ?? [0, -4, 2.5], "center"),
         distance: read("distance", 11, 0, 18),
@@ -120,7 +183,7 @@ export function warp(value: unknown): Warp {
     case "bend":
       return {
         type,
-        strength,
+        ...common,
         angle: read("angle", 57, 0, 70),
         radius: read("radius", 15, 4, 80),
         axis: axis(f.axis ?? "z"),
@@ -129,7 +192,7 @@ export function warp(value: unknown): Warp {
     case "bulge":
       return {
         type,
-        strength,
+        ...common,
         center: point(f.center ?? [-2, 0, -2.5], "center"),
         amount: read("amount", 0.9, 0, 0.95),
         radius: read("radius", 10.5, 1, 30),
@@ -137,7 +200,7 @@ export function warp(value: unknown): Warp {
     case "slice":
       return {
         type,
-        strength,
+        ...common,
         height: read("height", -1, -40, 40),
         thickness: read("thickness", 3, 0, 40),
         softness: read("softness", 3.5, 1, 30),
@@ -171,7 +234,10 @@ function camera(value: unknown): Camera {
 export function readScene(hash: string, queryHead = "napoleon"): SceneState {
   let raw: unknown;
   try {
-    raw = JSON.parse(decodeURIComponent(hash.replace(/^#/, "")) || "{}");
+    const key = decodeURIComponent(hash.replace(/^#/, ""));
+    raw = Object.hasOwn(studies, key)
+      ? studies[key as keyof typeof studies]
+      : JSON.parse(key || "{}");
   } catch {
     throw new Error("The URL fragment must contain a JSON scene.");
   }
@@ -203,4 +269,24 @@ export function activeWarps(scene: SceneState) {
   return [...scene.headWarps[scene.head], ...scene.warps].filter(
     (w) => w.strength !== 0,
   );
+}
+
+export type StackId = HeadId | "global";
+
+// Preserve every other stack, including the head currently out of view.
+export function moveWarp(
+  scene: SceneState,
+  id: StackId,
+  from: number,
+  to: number,
+): SceneState {
+  const stack = [...(id === "global" ? scene.warps : scene.headWarps[id])];
+  if (
+    ![from, to].every((i) => Number.isInteger(i) && i >= 0 && i < stack.length)
+  )
+    throw new Error("Choose a position in this stack.");
+  stack.splice(to, 0, ...stack.splice(from, 1));
+  return id === "global"
+    ? { ...scene, warps: stack }
+    : { ...scene, headWarps: { ...scene.headWarps, [id]: stack } };
 }

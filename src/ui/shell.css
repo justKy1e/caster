@@ -213,6 +213,39 @@ aside p {
 #artist {
   margin-top: 10px;
 }
+#stacks h2 {
+  margin-bottom: 6px;
+}
+#stacks ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#stacks ol + h2 {
+  margin-top: 14px;
+}
+#stacks li {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+}
+#stacks li + li {
+  border-top: 1px solid var(--line);
+}
+#stacks li div {
+  flex: 1;
+}
+#stacks li span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+#stacks button {
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  border-radius: 4px;
+}
 #views {
   display: grid;
   margin: 0 -7px;

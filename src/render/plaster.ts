@@ -18,10 +18,15 @@ import type { WarpPlan } from "../warp/maps";
 import { warpShader } from "../warp/shader";
 import vertexShader from "../../shaders/fullscreen.vert.glsl?raw";
 import plaster from "../../shaders/plaster.frag.glsl?raw";
+import chord from "../../shaders/chord.glsl?raw";
+import trace from "../../shaders/trace.glsl?raw";
 import visibility from "../../shaders/visibility.glsl?raw";
 import type { Level, Metadata } from "../sdf/volume";
 
-const fragmentShader = plaster.replace("// VISIBILITY", visibility);
+const fragmentShader = plaster
+  .replace("// CHORD", chord)
+  .replace("// TRACE", trace)
+  .replace("// VISIBILITY", visibility);
 
 export function createPlaster(
   canvas: HTMLCanvasElement,

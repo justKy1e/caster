@@ -17,27 +17,8 @@ uniform float stretch;
 
 const vec3 background = vec3(0.22745, 0.23529, 0.24706);
 
-vec2 intersectBox(vec3 origin, vec3 dir) {
-  // Slab entry is the latest near plane, exit the earliest far plane.
-  vec3 safe = mix(dir, vec3(1e-8), lessThan(abs(dir), vec3(1e-8)));
-  vec3 a = (boxMin - origin) / safe;
-  vec3 b = (boxMax - origin) / safe;
-  vec3 lo = min(a, b), hi = max(a, b);
-  return vec2(max(max(lo.x, lo.y), max(lo.z, 0.0)), min(min(hi.x, hi.y), hi.z));
-}
-
-float distanceAt(vec3 p) {
-  // Grid edges include sub-voxel padding. GL places texel i at (i + 0.5) / N.
-  vec3 q = inverseWarp(p);
-  float d = textureLod(volume, (q - gridMin) * inverseExtent, 0.0).r;
-#ifdef DISTORTED
-  // Outside the positive walls, clamp-to-edge alone would extrude a thin
-  // band forever. The distance to the source box is also a lower bound.
-  vec3 outside = max(max(sourceMin-q,q-sourceMax),0.0);
-  if (any(greaterThan(outside,vec3(0.0)))) d = min(band,max(d,length(outside)));
-#endif
-  return d;
-}
+// CHORD
+// TRACE
 
 // A cubic B-spline factorises into two weighted linear samples per axis.
 // Use it only for the gradient, keeping the original zero set for the rays.
@@ -77,7 +58,6 @@ vec3 normalAt(vec3 p, out float slope) {
     gradient += offsets[i] * (moving ? distanceAt(q) : smoothDistance(q));
   }
   // Only shading needs the local conversion from source cm to world cm.
-  // Marching always uses the conservative bound for the entire stack.
   slope = 1.0;
 #ifdef DISTORTED
   slope = max(length(gradient)/(4.0*h),0.1);
@@ -128,44 +108,17 @@ vec3 displayColor(vec3 linear) {
 
 void main() {
   vec3 dir = normalize(ray);
-  vec2 bounds = intersectBox(cameraPosition,dir);
-  float t = bounds.x;
-  float lastDistance = 0.0, lastStep = 0.0;
-  // Alpha holds the geometric coverage before antialiasing.
-  color = vec4(background,0.0);
-  int budget = 384;
-#ifdef DISTORTED
-  budget = int(ceil(1024.0 * stretch));
-#endif
-  for (int i = 0; i < budget && t <= bounds.y; ++i) {
-    vec3 p = cameraPosition + dir*t;
-    float d = distanceAt(p);
-    // Stop within a fraction of the pixel footprint, limited by voxel pitch.
-    float epsilon = min(0.05*voxel, max(0.005*voxel, 0.1*pixelAngle*t));
-#ifdef DISTORTED
-    // Stay above float round-off even on highly stretched, grazing rays.
-    epsilon = max(epsilon, max(voxel*0.02, t*2.0e-7*stretch));
-#endif
-    if (d < epsilon) {
-      // Linear zero crossing between the samples if the final step crossed a crest.
-      if (d < 0.0) p += dir * (lastStep * d / (lastDistance - d));
-      float slope;
-      vec3 n = normalAt(p, slope);
-      color = vec4(displayColor(plaster(p,n,pixelAngle*t,slope)),1.0);
-      return;
-    }
-    lastDistance = d;
-#ifdef DISTORTED
-    // |D(W^-1(p))|/L is a safe step even at saturation. Never round it up.
-    lastStep = (d >= band ? band : 0.95*d) / stretch;
-#else
-    // Only the original unwarped path uses a sub-voxel floor.
-    lastStep = d >= band ? band : max(0.95*d, 0.18*voxel);
-#endif
-    t += lastStep;
+  int samples;
+  vec2 hit = trace(cameraPosition,dir,samples);
+  float t = hit.x;
+  // Alpha stores coverage before antialiasing. Half denotes an exhausted ray.
+  if (t < 0.0) {
+    color = vec4(background,t == -2.0 ? 0.5 : 0.0);
+    return;
   }
-#ifdef DISTORTED
-  // Distinguish an exhausted ray from a clean exit in the coverage test.
-  if (t <= bounds.y) color.a = 0.5;
-#endif
+  vec3 p = cameraPosition + dir*t;
+  p += dir*hit.y;
+  float slope;
+  vec3 n = normalAt(p, slope);
+  color = vec4(displayColor(plaster(p,n,pixelAngle*t,slope)),1.0);
 }

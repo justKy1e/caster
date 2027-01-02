@@ -1,0 +1,110 @@
+[
+  {
+    "head": "napoleon",
+    "key": "ripple",
+    "view": "front",
+    "rays": 379056,
+    "total": 6056616,
+    "mean": 15.98,
+    "max": 292
+  },
+  {
+    "head": "napoleon",
+    "key": "ripple",
+    "view": "three-quarter",
+    "rays": 396720,
+    "total": 5077140,
+    "mean": 12.8,
+    "max": 328
+  },
+  {
+    "head": "napoleon",
+    "key": "nose-drag",
+    "view": "front",
+    "rays": 347256,
+    "total": 5630793,
+    "mean": 16.22,
+    "max": 288
+  },
+  {
+    "head": "napoleon",
+    "key": "nose-drag",
+    "view": "three-quarter",
+    "rays": 382272,
+    "total": 4939091,
+    "mean": 12.92,
+    "max": 285
+  },
+  {
+    "head": "napoleon",
+    "key": "twist-ripple-drag",
+    "view": "front",
+    "rays": 418912,
+    "total": 9287659,
+    "mean": 22.17,
+    "max": 315
+  },
+  {
+    "head": "napoleon",
+    "key": "twist-ripple-drag",
+    "view": "three-quarter",
+    "rays": 371254,
+    "total": 7635743,
+    "mean": 20.57,
+    "max": 336
+  },
+  {
+    "head": "womans-head",
+    "key": "half-slice",
+    "view": "front",
+    "rays": 348528,
+    "total": 5231013,
+    "mean": 15.01,
+    "max": 354
+  },
+  {
+    "head": "womans-head",
+    "key": "half-slice",
+    "view": "three-quarter",
+    "rays": 383344,
+    "total": 4669212,
+    "mean": 12.18,
+    "max": 269
+  },
+  {
+    "head": "womans-head",
+    "key": "bend-pinch-slice",
+    "view": "front",
+    "rays": 491840,
+    "total": 8759921,
+    "mean": 17.81,
+    "max": 246
+  },
+  {
+    "head": "womans-head",
+    "key": "bend-pinch-slice",
+    "view": "three-quarter",
+    "rays": 438804,
+    "total": 6939376,
+    "mean": 15.81,
+    "max": 278
+  },
+  {
+    "head": "womans-head",
+    "key": "band-twist",
+    "view": "front",
+    "rays": 366336,
+    "total": 8881648,
+    "mean": 24.24,
+    "max": 204
+  },
+  {
+    "head": "womans-head",
+    "key": "band-twist",
+    "view": "three-quarter",
+    "rays": 327286,
+    "total": 7845459,
+    "mean": 23.97,
+    "max": 218
+  }
+]

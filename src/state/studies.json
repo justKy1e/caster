@@ -1,0 +1,90 @@
+{
+  "ripple": {
+    "warps": [
+      {
+        "type": "ripple",
+        "strength": 1,
+        "bottom": 0,
+        "top": -4,
+        "amplitude": 3.5,
+        "phase": 0,
+        "wavelength": 10
+      }
+    ]
+  },
+  "nose-drag": {
+    "warps": [
+      {
+        "type": "drag",
+        "strength": 1,
+        "distance": 5,
+        "radius": 3.8,
+        "center": [0, -3.8, 2.2],
+        "direction": [1, 0.13, 0.1],
+        "region": {
+          "type": "sphere",
+          "center": [1.2, -3.8, 2.2],
+          "radius": 7,
+          "softness": 5,
+          "noise": { "seed": 13, "amplitude": 0.35 }
+        }
+      }
+    ]
+  },
+  "half-slice": {
+    "warps": [
+      {
+        "type": "slice",
+        "strength": 1,
+        "offset": 4.5,
+        "height": -1,
+        "thickness": 3.5,
+        "region": { "type": "half-space", "normal": [1, 0, 0], "softness": 7 }
+      }
+    ]
+  },
+  "twist-ripple-drag": {
+    "headWarps": {
+      "napoleon": [
+        { "type": "twist", "strength": 1 },
+        { "type": "ripple", "strength": 1 }
+      ],
+      "womans-head": [
+        { "type": "twist", "strength": 1 },
+        { "type": "ripple", "strength": 1 }
+      ]
+    },
+    "warps": [{ "type": "drag", "strength": 1 }]
+  },
+  "bend-pinch-slice": {
+    "headWarps": {
+      "womans-head": [{ "type": "bend", "strength": -1 }],
+      "napoleon": [{ "type": "bend", "strength": 1 }]
+    },
+    "warps": [
+      { "type": "bulge", "strength": -1 },
+      { "type": "slice", "strength": 1, "height": -4 }
+    ]
+  },
+  "band-twist": {
+    "headWarps": {
+      "napoleon": [{ "type": "bulge", "strength": 1 }],
+      "womans-head": [{ "type": "bulge", "strength": -1 }]
+    },
+    "warps": [
+      {
+        "type": "twist",
+        "strength": -1,
+        "region": {
+          "type": "band",
+          "bottom": -14,
+          "top": 9,
+          "softness": 7,
+          "noise": { "seed": 37, "amplitude": 0.7, "wavelength": 12 }
+        }
+      },
+      { "type": "ripple", "strength": -1, "bottom": -1, "top": -9 },
+      { "type": "bend", "strength": 1 }
+    ]
+  }
+}

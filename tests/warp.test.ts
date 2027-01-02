@@ -1,3 +1,10 @@
+import { mask } from "../src/warp/regions";
+import {
+  activeWarps,
+  readScene,
+  moveWarp,
+  type Region,
+} from "../src/state/scene";
 import { expect, test, describe } from "vitest";
 import { Matrix3 } from "three";
 import { warp, type Point, type Warp } from "../src/state/scene";
@@ -116,7 +123,7 @@ function checkJacobian(stack: Warp[]) {
     );
   }
   expect(minMinor).toBeGreaterThan(0);
-  expect(minDet).toBeGreaterThan(0);
+  return minDet;
 }
 
 const stacks = types.flatMap((type) =>
@@ -137,7 +144,7 @@ stacks.push(
 for (const stack of stacks) {
   const label = stack.map((w) => w.type + " " + w.strength).join(", ");
   test("positive Jacobian and conservative stretch for " + label, () =>
-    checkJacobian(stack),
+    expect(checkJacobian(stack)).toBeGreaterThan(0),
   );
   test(
     "swept box encloses the forward image and sampling recovers the source for " +
@@ -177,8 +184,106 @@ test("drag falloff is unchanged along its direction, including far beyond the so
   );
 });
 
-test("reject an untraceable stack instead of rounding down its stretch", () => {
-  expect(() =>
-    planWarps(canonical, Array(6).fill(warp({ type: "slice", strength: 1 }))),
-  ).toThrow("stretch");
+test("stacks above 256x retain their full fallback bound", () => {
+  const plan = planWarps(
+    canonical,
+    Array(6).fill(warp({ type: "slice", strength: 1 })),
+  );
+  expect(plan.stretch).toBeGreaterThan(256);
+});
+
+const band: Region = { type: "band", bottom: -5, top: 5, softness: 2 };
+const sphere: Region = {
+  type: "sphere",
+  center: [0, 0, 0],
+  radius: 5,
+  softness: 2,
+};
+const half: Region = {
+  type: "half-space",
+  normal: [0, 4, 0],
+  offset: 3,
+  softness: 2,
+};
+
+test("mask distances and transition widths are in cm, even with a non-unit normal", () => {
+  const vertical = (r: Region, ...ys: number[]) =>
+    ys.map((y) => mask([0, y, 0], r));
+  expect(vertical(band, -6, -5, -4, -3, 3, 4, 5)).toEqual([
+    0, 0, 0.5, 1, 1, 0.5, 0,
+  ]);
+  expect(vertical(sphere, 0, 3, 4, 5, 6)).toEqual([1, 1, 0.5, 0, 0]);
+  expect(vertical(half, 2, 3, 4, 5, 6)).toEqual([0, 0, 0.5, 1, 1]);
+  expect(mask([3, 4, 0], sphere)).toBe(0);
+  // Zero slopes at both ends of the soft edge.
+  for (const edge of [3, 5])
+    for (const r of [band, sphere, half])
+      expect(
+        Math.abs(mask([0, edge + 1e-5, 0], r) - mask([0, edge - 1e-5, 0], r)),
+      ).toBeLessThan(1e-9);
+});
+
+test("the seed changes edge locations reproducibly and leaves the interior alone", () => {
+  const weight = (seed: number, y: number) =>
+    mask([1, y, 2], {
+      ...band,
+      noise: { seed, wavelength: 7, amplitude: 0.6 },
+    });
+  expect(weight(42, 4)).toBe(weight(42, 4));
+  expect(weight(42, 4)).not.toBeCloseTo(weight(13, 4), 4);
+  expect(weight(42, 0)).toBe(1);
+  expect(weight(42, 6)).toBe(0);
+});
+
+test("a half-masked 120 degree twist preserves the distance to its axis", () => {
+  const w = warp({
+    type: "twist",
+    axis: "y",
+    pivot: [0, 0, 0],
+    angle: 120,
+    bottom: -3,
+    top: 2,
+    strength: 1,
+    region: half,
+  });
+  const [x, y, z] = inverseMap([6, 4, 0], w);
+  expect(Math.hypot(x, z)).toBeCloseTo(6, 10);
+  expect(x).toBeCloseTo(3, 10);
+  expect(y).toBe(4);
+});
+
+test.each(types)(
+  "region weights scale the %s parameter before mapping",
+  (type) => {
+    const p: Point = [2, -4, 1];
+    const full = warp({ type, strength: -1 });
+    const partial = warp({ type, strength: -1, region: band });
+    expect(inverseMap(p, partial)).toEqual(
+      inverseMap(p, { ...full, strength: -0.5 }),
+    );
+    expect(inverseMap([1, 8, 2], partial)).toEqual([1, 8, 2]);
+    for (const region of [band, sphere, half]) {
+      const w = warp({
+        type,
+        strength: 1,
+        region: { ...region, noise: { seed: 18 } },
+      });
+      checkJacobian([w]);
+      const visible = forwardPoint(p, [w]);
+      expect(Math.hypot(...delta(inverseMap(visible, w), p))).toBeLessThan(
+        1e-7,
+      );
+    }
+  },
+);
+
+test("sampling undoes the global stack before the local one and reordering changes geometry", () => {
+  const scene = readScene("#twist-ripple-drag");
+  const [a, b] = scene.headWarps.napoleon;
+  const [c] = scene.warps;
+  const p: Point = [1, -3, 2];
+  const initial = inverseStack(p, activeWarps(scene));
+  expect(initial).toEqual(inverseMap(inverseMap(inverseMap(p, c), b), a));
+  const moved = moveWarp(scene, "napoleon", 1, 0);
+  expect(inverseStack(p, activeWarps(moved))).not.toEqual(initial);
 });
