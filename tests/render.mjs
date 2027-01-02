@@ -158,8 +158,13 @@ export async function checkInteraction(browser, base) {
       ["full", 504, 400],
     ]);
     assert.equal(await page.locator('#views [aria-pressed="true"]').count(), 0);
+    await page.waitForFunction(() => globalThis.location.hash.length > 1);
+    const scene = () =>
+      JSON.parse(decodeURIComponent(new URL(page.url()).hash.slice(1)));
+    assert.equal(scene().camera.position.length, 3);
     await page.keyboard.press("1");
     assert.equal(await page.locator('#views [aria-pressed="true"]').count(), 1);
+    assert.equal(scene().camera, 1);
     assert.deepEqual(errors, []);
     console.log(
       "Verified preview paint, statistics and orbit resolution changes",

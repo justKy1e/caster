@@ -2,7 +2,7 @@
 
 Distorted plaster heads for drawing reference
 
-[Open Caster](https://justky1e.github.io/caster/) to study either scan under matte plaster lighting. The current renderer shows the undistorted casts. [Compare the camera views and close-ups](shots/render/README.md).
+[Open Caster](https://justky1e.github.io/caster/) to study either scan under matte plaster lighting. [Compare the camera views and close-ups](shots/render/README.md).
 
 ## Inspect a head
 
@@ -14,6 +14,48 @@ Distorted plaster heads for drawing reference
 | ------------ | ------------------------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------ |
 | Napoléon Ier | [128](https://justky1e.github.io/caster/?head=napoleon&res=128)    | [256](https://justky1e.github.io/caster/?head=napoleon)    | [320](https://justky1e.github.io/caster/?head=napoleon&res=320)    |
 | Woman’s Head | [128](https://justky1e.github.io/caster/?head=womans-head&res=128) | [256](https://justky1e.github.io/caster/?head=womans-head) | [320](https://justky1e.github.io/caster/?head=womans-head&res=320) |
+
+## Try a distortion
+
+[Twist](https://justky1e.github.io/caster/?head=napoleon#%7B%22warps%22%3A%5B%7B%22type%22%3A%22twist%22%2C%22strength%22%3A0.5%7D%5D%7D) · [Ripple](https://justky1e.github.io/caster/?head=womans-head#%7B%22warps%22%3A%5B%7B%22type%22%3A%22ripple%22%2C%22strength%22%3A1%7D%5D%7D) · [Drag](https://justky1e.github.io/caster/?head=napoleon#%7B%22warps%22%3A%5B%7B%22type%22%3A%22drag%22%2C%22strength%22%3A1%7D%5D%7D) · [Bend](https://justky1e.github.io/caster/?head=womans-head#%7B%22warps%22%3A%5B%7B%22type%22%3A%22bend%22%2C%22strength%22%3A1%7D%5D%7D) · [Bulge / pinch](https://justky1e.github.io/caster/?head=napoleon#%7B%22warps%22%3A%5B%7B%22type%22%3A%22bulge%22%2C%22strength%22%3A-1%7D%5D%7D) · [Slice offset](https://justky1e.github.io/caster/?head=womans-head#%7B%22warps%22%3A%5B%7B%22type%22%3A%22slice%22%2C%22strength%22%3A0.5%7D%5D%7D)
+
+You can change a number in the address bar and press Enter. The part after `#` is JSON. The browser may escape the punctuation. To start fresh, replace the whole address with a short example like this one.
+
+```text
+https://justky1e.github.io/caster/#{"head":"napoleon","warps":[{"type":"drag","strength":0.65,"distance":8}]}
+```
+
+Use `strength` from −1 to 1. Zero switches the operator off, 0.5 is the default, and 1 applies the full settings. Negative strength reverses the direction. For a pinch, give `bulge` a negative strength. [Compare all 28 views](shots/warp/README.md).
+
+Distances are in centimetres, angles in degrees. The origin sits between the eyes. Positive X points to the viewer’s right in the front view, Y goes up and Z points out of the face. Each row shows what you get when you omit the settings.
+
+| `type`   | Settings at full strength                                                 | Effect                                                                                             |
+| -------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `twist`  | `angle` 75, `bottom` −9, `top` 6, `axis` "y", `pivot` [0, −1.5, −8.5]     | Turn the upper and lower face in opposite directions about X, Y or Z.                              |
+| `ripple` | `amplitude` 4, `wavelength` 11, `phase` 35, `bottom` 9, `top` −5          | Grow a sideways wave from the first band edge to the second. Swap the heights to reverse the fade. |
+| `drag`   | `center` [0, −4, 2.5], `direction` [1, 0, 0], `distance` 11, `radius` 4.5 | Pull the nose across the cheek. The pull falls off perpendicular to its direction.                 |
+| `bend`   | `angle` 57, `radius` 15, `axis` "z", `pivot` [0, −3, −8.5]                | Slide sections along a circular arc that continues straight past the end angle.                    |
+| `bulge`  | `center` [−2, 0, −2.5], `radius` 10.5, `amount` 0.9                       | Enlarge or pinch the area around an eye.                                                           |
+| `slice`  | `height` −1, `thickness` 3, `softness` 3.5, `offset` 9                    | Move a horizontal slab sideways with a smooth transition above and below.                          |
+
+Put operators in the order you want to apply them. This versioned scene gives Woman’s Head a small twist, then applies a ripple to whichever head you choose.
+
+```json
+{
+  "v": 1,
+  "head": "womans-head",
+  "camera": 2,
+  "headWarps": {
+    "napoleon": [],
+    "womans-head": [{ "type": "twist", "strength": -0.25 }]
+  },
+  "warps": [{ "type": "ripple", "strength": 0.4 }]
+}
+```
+
+The hash takes priority over `?head=`. Use a camera number from 1 to 7, `"eyes"` or `"lips"`. Orbiting saves the camera position and target in the URL. Copy the address to share the view. Put device options such as `?res=320&stats=1` before the hash.
+
+Each stack accepts up to eight entries. Steeper warps make the renderer take shorter steps. The [math](src/warp/maps.ts) bounds the combined stretch by multiplying each operator’s maximum stretch over its input box. Above 256×, float precision becomes a concern at normal viewing distances. Caster shows an error so you can reduce strengths or widen the transitions. The [scene reader](src/state/scene.ts) lists all parameter ranges.
 
 ## Measure performance
 
@@ -48,11 +90,11 @@ To check the committed volumes without rebaking or updating the figures, run `py
 
 ## Development
 
-Use Node.js 24 and run `npm ci` followed by `npm run dev`.
+Use Node.js 24 and run `npm ci` followed by `npm run dev`. For tests and screenshots, install Chromium once with `npx playwright install chromium` or set `CHROMIUM_PATH` to your browser executable.
 
 - `npm run lint` checks ESLint and Prettier. Use `npm run format` to format files.
-- `npm test` runs Vitest.
+- `npm test` runs Vitest, including WebGL2 float-target comparisons against the TypeScript inverse maps.
 - `npm run build` checks strict TypeScript and builds the static site into `dist/`.
-- Run `npx playwright install chromium` once, then `BASE_PATH=/caster/ npm run shots` to build the production site, check the renderer and calibration, and regenerate the views in `shots/`. The calibration check uses `unzip` to temporarily extract the two scans. To use installed Chromium, set `CHROMIUM_PATH` to its executable instead.
+- Run `BASE_PATH=/caster/ npm run shots` to build the production site, check the renderer and calibration, and regenerate the views in `shots/`. The calibration check uses `unzip` to temporarily extract the two scans.
 
 GitHub Actions checks pull requests and pushes to main. On pushes to `main`, the Pages workflow builds with `BASE_PATH=/caster/` and publishes `dist/` to https://justky1e.github.io/caster/. Select GitHub Actions as the deployment source in Settings → Pages. Local builds default to `/`.

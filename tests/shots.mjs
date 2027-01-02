@@ -1,3 +1,4 @@
+import { captureDistortions } from "./distortion.mjs";
 import { checkCalibration } from "./calibration.mjs";
 import { captureHeads, checkInteraction, ready } from "./render.mjs";
 import assert from "node:assert/strict";
@@ -13,6 +14,7 @@ try {
     args: ["--enable-unsafe-swiftshader"],
   });
   const url = server.resolvedUrls.local[0];
+  await captureDistortions(browser, url);
   await captureHeads(browser, url);
   await checkInteraction(browser, url);
 

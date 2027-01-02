@@ -1,5 +1,7 @@
 import { PerspectiveCamera, Vector3 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { forwardPoint, type WarpPlan } from "../warp/maps";
+import type { Camera, Point } from "../state/scene";
 import type { Metadata } from "../sdf/volume";
 
 // Azimuth and elevation in degrees, measured from the front of the cast.
@@ -25,6 +27,8 @@ export function createCamera(canvas: HTMLCanvasElement, meta: Metadata) {
   orbit.zoomToCursor = true;
 
   const center = new Vector3(0, -1.6, -8.6);
+  let plan: WarpPlan | undefined;
+  let detailDepth = 0;
   let selected: View | null = 0;
   let adjusting = false;
 
@@ -40,13 +44,30 @@ export function createCamera(canvas: HTMLCanvasElement, meta: Metadata) {
   function framedDistance() {
     // Keep the pivot inside the cast even for close-ups. The feature sits
     // in front of that pivot, so measure the framing at the feature plane.
-    const depth =
-      selected === "lips"
-        ? meta.landmarks.mouthCenter[2]
-        : selected === "eyes"
-          ? 0
-          : center.z;
-    return frameHeight() / (2 * tangent()) + depth - center.z;
+    const distance = frameHeight() / (2 * tangent());
+    if (typeof selected === "string") return distance + detailDepth - center.z;
+    return distance;
+  }
+  function fit(direction: Vector3, distance: number) {
+    if (!plan?.stack.length || typeof selected === "string") return distance;
+    // Each swept corner must project inside both sides of the frustum.
+    const right = new Vector3().crossVectors(camera.up, direction).normalize();
+    const up = new Vector3().crossVectors(direction, right);
+    for (const [x] of plan.bounds)
+      for (const [, y] of plan.bounds)
+        for (const [, , z] of plan.bounds) {
+          const d = new Vector3(x, y, z).sub(orbit.target);
+          const half = Math.max(
+            Math.abs(d.dot(right)) / camera.aspect,
+            Math.abs(d.dot(up)),
+          );
+          distance = Math.max(
+            distance,
+            d.dot(direction) + (1.02 * half) / tangent(),
+          );
+        }
+    orbit.maxDistance = Math.max(400, 2 * distance);
+    return distance;
   }
   function place(direction: Vector3, distance: number) {
     adjusting = true;
@@ -62,7 +83,9 @@ export function createCamera(canvas: HTMLCanvasElement, meta: Metadata) {
     camera.setFocalLength(85);
     place(
       direction,
-      selected === null ? visibleHeight / (2 * tangent()) : framedDistance(),
+      selected === null
+        ? visibleHeight / (2 * tangent())
+        : fit(direction, framedDistance()),
     );
   }
 
@@ -72,8 +95,10 @@ export function createCamera(canvas: HTMLCanvasElement, meta: Metadata) {
     orbit.target.copy(center);
     if (typeof view === "string") {
       direction.set(0, 0, 1);
-      if (view === "eyes") orbit.target.set(0, 0, 0);
-      else orbit.target.fromArray(meta.landmarks.mouthCenter);
+      const feature: Point =
+        view === "eyes" ? [0, 0, 0] : meta.landmarks.mouthCenter;
+      orbit.target.fromArray(forwardPoint(feature, plan?.stack ?? []));
+      detailDepth = orbit.target.z;
       orbit.target.z = center.z;
     } else if (view !== null) {
       const [, yaw, pitch] = views[view];
@@ -84,13 +109,37 @@ export function createCamera(canvas: HTMLCanvasElement, meta: Metadata) {
         (yaw * Math.PI) / 180,
       );
     }
-    place(direction, framedDistance());
+    place(direction, fit(direction, framedDistance()));
   }
   resize();
   select(0);
 
   return {
     camera,
+    pose: () => ({
+      position: camera.position.toArray(),
+      target: orbit.target.toArray(),
+    }),
+    restore(view: Camera, next: WarpPlan) {
+      plan = next;
+      if (plan.stack.length)
+        center
+          .fromArray(plan.bounds[0])
+          .add(new Vector3(...plan.bounds[1]))
+          .multiplyScalar(0.5);
+      else center.set(0, -1.6, -8.6);
+      if (typeof view === "object") {
+        selected = null;
+        orbit.target.fromArray(view.target);
+        const d = new Vector3(...view.position).sub(orbit.target);
+        const length = d.length();
+        place(d.normalize(), length);
+        return null;
+      }
+      const preset = typeof view === "number" ? view - 1 : view;
+      select(preset);
+      return preset;
+    },
     select,
     resize,
     onMove(callback: () => void) {

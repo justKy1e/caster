@@ -1,4 +1,11 @@
 import "./ui/shell.css";
+import {
+  readScene,
+  sceneHash,
+  activeWarps,
+  type SceneState,
+} from "./state/scene";
+import { planWarps } from "./warp/maps";
 import { cameraButtons, setupPanel, showHeads } from "./ui/inspection";
 import { createCamera } from "./render/camera";
 import { createFrames } from "./render/frames";
@@ -40,9 +47,24 @@ async function start() {
   });
   progress.value = "Loading heads…";
   const heads = await catalog();
-  const head = heads.find((h) => h.id === options.head) ?? heads[0];
+  let scene: SceneState;
+  try {
+    scene = readScene(location.hash, options.head);
+  } catch (error) {
+    // A bad initial fragment should be recoverable by editing the URL again.
+    window.addEventListener("hashchange", () => location.reload(), {
+      once: true,
+    });
+    throw error;
+  }
+  const head = heads.find((h) => h.id === scene.head);
   if (!head) throw new Error("No head scans are available.");
-  showHeads(heads, head);
+  showHeads(heads, head, (id) => {
+    const url = new URL(location.href);
+    url.searchParams.set("head", id);
+    if (url.hash) url.hash = sceneHash({ ...scene, head: id });
+    location.assign(url);
+  });
   const meta = await metadata(head);
   const orbit = createCamera(canvas, meta);
   const plaster = createPlaster(canvas, gl, meta, orbit.camera);
@@ -55,14 +77,46 @@ async function start() {
     },
     options.stats ? reportStats : undefined,
   );
+  let saveTimer = 0;
+  function saveView() {
+    history.replaceState(null, "", sceneHash(scene));
+  }
   const mark = cameraButtons((view) => {
+    clearTimeout(saveTimer);
     orbit.select(view);
+    scene.camera = typeof view === "number" ? view + 1 : (view ?? orbit.pose());
+    saveView();
     if (resolution) frames.refresh();
   });
   orbit.onMove(() => {
     mark(null);
+    scene.camera = orbit.pose();
+    clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(saveView, 180);
     frames.interact();
   });
+  function applyScene(next: SceneState) {
+    const plan = planWarps(meta.bounds, activeWarps(next));
+    plaster.setWarps(plan);
+    scene = next;
+    mark(orbit.restore(scene.camera, plan));
+    if (resolution) frames.refresh();
+  }
+  window.addEventListener("hashchange", () => {
+    clearTimeout(saveTimer);
+    try {
+      const next = readScene(location.hash, options.head);
+      if (!alert.hidden || next.head !== scene.head) {
+        location.reload();
+        return;
+      }
+      applyScene(next);
+      progress.value = "";
+    } catch (error) {
+      progress.value = (error as Error).message;
+    }
+  });
+  applyScene(scene);
   function resize() {
     if (!canvas.clientWidth || !canvas.clientHeight) return;
     orbit.resize();
