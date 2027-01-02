@@ -14,9 +14,14 @@ import {
 } from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
+import type { WarpPlan } from "../warp/maps";
+import { warpShader } from "../warp/shader";
 import vertexShader from "../../shaders/fullscreen.vert.glsl?raw";
-import fragmentShader from "../../shaders/plaster.frag.glsl?raw";
+import plaster from "../../shaders/plaster.frag.glsl?raw";
+import visibility from "../../shaders/visibility.glsl?raw";
 import type { Level, Metadata } from "../sdf/volume";
+
+const fragmentShader = plaster.replace("// VISIBILITY", visibility);
 
 export function createPlaster(
   canvas: HTMLCanvasElement,
@@ -32,6 +37,9 @@ export function createPlaster(
     gridMin: { value: new Vector3() },
     inverseExtent: { value: new Vector3() },
     voxel: { value: 0 },
+    stretch: { value: 1 },
+    sourceMin: { value: new Vector3(...meta.bounds[0]) },
+    sourceMax: { value: new Vector3(...meta.bounds[1]) },
     band: { value: meta.band },
     pixelAngle: { value: 0 },
     moving: { value: false },
@@ -40,7 +48,7 @@ export function createPlaster(
     glslVersion: GLSL3,
     uniforms,
     vertexShader,
-    fragmentShader,
+    fragmentShader: fragmentShader.replace("// WARP_LIBRARY", warpShader([])),
     depthWrite: false,
     depthTest: false,
   });
@@ -69,6 +77,21 @@ export function createPlaster(
   );
 
   return {
+    setWarps({ stack, bounds, stretch }: WarpPlan) {
+      const source = fragmentShader.replace(
+        "// WARP_LIBRARY",
+        warpShader(stack),
+      );
+      if (material.fragmentShader !== source) {
+        // Release the old program when replacing a stack in the address bar.
+        material.dispose();
+        material.fragmentShader = source;
+        material.needsUpdate = true;
+      }
+      uniforms.boxMin.value.fromArray(bounds[0]);
+      uniforms.boxMax.value.fromArray(bounds[1]);
+      uniforms.stretch.value = stretch;
+    },
     setVolume(texture: Data3DTexture, level: Level) {
       uniforms.volume.value?.dispose();
       uniforms.volume.value = texture;

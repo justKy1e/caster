@@ -1,3 +1,4 @@
+import type { HeadId } from "../state/scene";
 import { views, type View } from "../render/camera";
 import type { Head } from "../sdf/volume";
 import { isPanelShortcut } from "./panel";
@@ -19,15 +20,17 @@ export function setupPanel() {
   });
 }
 
-export function showHeads(heads: Head[], current: Head) {
+export function showHeads(
+  heads: Head[],
+  current: Head,
+  choose: (head: HeadId) => void,
+) {
   const picker = document.querySelector<HTMLSelectElement>("#head")!;
   for (const head of heads) picker.add(new Option(head.name, head.id));
   picker.value = current.id;
   picker.disabled = false;
   picker.addEventListener("change", () => {
-    const url = new URL(location.href);
-    url.searchParams.set("head", picker.value);
-    location.assign(url);
+    choose(picker.value as HeadId);
   });
   const { artist, date, medium, collection } = current.credit;
   document.querySelector("#artist")!.textContent =
